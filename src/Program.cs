@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("Kar Masalı")]
 [assembly: System.Reflection.AssemblyProduct("Kar Masalı")]
-[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.3.0.0")]
 
 namespace KisMasali
 {
@@ -16,16 +16,18 @@ namespace KisMasali
         internal int Density = 1;
         internal int Limit;
         internal bool Windows = true, Ground = true;
+        internal static readonly int[] PlowIntervals = { 30, 60, 120, 300, 600, 900, 1800 };
+        internal bool AutoPlow;
+        internal int PlowSeconds = 300;
         static readonly string FileName = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KarMasali", "ayarlar.txt");
 
-        internal static Settings Load()
+        internal static Settings Load(string path = null)
         {
             var s = new Settings();
             try
             {
-                if (!File.Exists(FileName)) return s;
-                string[] v = File.ReadAllLines(FileName);
+                string[] v = File.ReadAllLines(path ?? FileName);
                 int level;
                 if (v.Length >= 3 && int.TryParse(v[0], out level) && level >= 0 && level <= 2)
                 {
@@ -34,6 +36,12 @@ namespace KisMasali
                     s.Ground = v[2] != "0";
                     int limit;
                     if (v.Length > 3 && int.TryParse(v[3], out limit) && SnowPanel.IsLimit(limit)) s.Limit = limit;
+                    int seconds;
+                    if (v.Length > 5 && int.TryParse(v[5], out seconds) && Array.IndexOf(PlowIntervals, seconds) >= 0)
+                    {
+                        s.AutoPlow = v[4] == "1";
+                        s.PlowSeconds = seconds;
+                    }
                 }
             }
             catch (IOException) { }
@@ -41,12 +49,16 @@ namespace KisMasali
             return s;
         }
 
-        internal void Save()
+        internal void Save(string path = null)
         {
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(FileName));
-                File.WriteAllLines(FileName, new[] { Density.ToString(), Windows ? "1" : "0", Ground ? "1" : "0", Limit.ToString() });
+                path = path ?? FileName;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllLines(path, new[] {
+                    Density.ToString(), Windows ? "1" : "0", Ground ? "1" : "0", Limit.ToString(),
+                    AutoPlow ? "1" : "0", PlowSeconds.ToString()
+                });
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -107,6 +119,7 @@ namespace KisMasali
         {
             if (++polls >= 5) { polls = 0; CheckDesktop(); }
             if (wake.WaitOne(0)) ShowPanel();
+            if (panel != null) panel.ShowPlowTime(scene.PlowTimeLeft, scene.Driving);
         }
 
         void Animate(object sender, EventArgs args)
@@ -123,8 +136,9 @@ namespace KisMasali
         {
             scene.EndBuild();
             if (panel != null) { panel.Activate(); return; }
-            var window = new SnowPanel(scale, settings.Density, settings.Windows, settings.Ground, paused, Action, hz, settings.Limit);
+            var window = new SnowPanel(scale, settings, paused, Action, hz);
             window.ShowRate(hz, paused ? 0 : clock.Fps);
+            window.ShowPlowTime(scene.PlowTimeLeft, scene.Driving);
             panel = window;
             int gap = (int)(10 * scale);
             window.Location = new Point(Math.Max(area.Left + gap, Math.Min(Cursor.Position.X - window.Width / 2,
@@ -171,6 +185,13 @@ namespace KisMasali
                     break;
                 case "windows": settings.Windows = value != 0; break;
                 case "ground": settings.Ground = value != 0; break;
+                case "autoPlow":
+                case "plowSeconds":
+                    if (command == "autoPlow") settings.AutoPlow = value != 0;
+                    else settings.PlowSeconds = value;
+                    scene.ResetPlowTimer();
+                    if (panel != null) panel.ShowPlowTime(scene.PlowTimeLeft, scene.Driving);
+                    break;
                 case "pause": ClosePanel(); Pause(value != 0); return;
                 case "build":
                     ClosePanel();

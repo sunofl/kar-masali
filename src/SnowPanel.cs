@@ -9,18 +9,19 @@ namespace KisMasali
 {
     internal sealed class SnowPanel : Form
     {
-        internal const int W = 344, H = 502;
+        internal const int W = 344, H = 552;
         private const int Navy = 0x0D2338, White = 0xF4FCFF, Ice = 0x7DE4E1,
             Gold = 0xFFBC50, Soft = 0xBED5E5, Ink = 0x10283D;
         private readonly float scale;
         private readonly Action<string, int> onAction;
         private readonly Bitmap banner;
         private int density, hz, limit, fps = -1;
-        private bool windows, ground, paused;
+        private bool windows, ground, paused, autoPlow;
+        private int interval, remaining;
 
         // The three segments act as one tab stop. Arrow keys choose a level.
-        private const int WindowsRow = 3, GroundRow = 4, Rate = 5, Build = 6,
-            Plow = 7, Pause = 8, Quit = 9, Dismiss = 10, PreviousRate = 11;
+        private const int WindowsRow = 3, GroundRow = 4, Rate = 5, AutoPlow = 6, Interval = 7,
+            Build = 8, Plow = 9, Pause = 10, Quit = 11, Dismiss = 12, PreviousRate = 13, Shorter = 14;
         private int hover = -1, pressed = -1, focus = -1;
         private static readonly int[] Limits = { 0, 60, 120, 144, 165, 240 };
         internal static bool IsLimit(int value) { return Array.IndexOf(Limits, value) >= 0; }
@@ -28,22 +29,24 @@ namespace KisMasali
             new Rectangle(21, 165, 101, 39), new Rectangle(122, 165, 100, 39),
             new Rectangle(222, 165, 101, 39), new Rectangle(14, 214, 316, 41),
             new Rectangle(14, 255, 316, 41), new Rectangle(141, 303, 183, 41),
-            new Rectangle(20, 362, 304, 46), new Rectangle(10, 448, 116, 46),
-            new Rectangle(128, 448, 112, 46), new Rectangle(242, 448, 92, 46),
+            new Rectangle(14, 351, 316, 45), new Rectangle(170, 353, 103, 41),
+            new Rectangle(20, 412, 304, 46), new Rectangle(10, 498, 116, 46),
+            new Rectangle(128, 498, 112, 46), new Rectangle(242, 498, 92, 46),
             new Rectangle(299, 9, 34, 34)
         };
 
-        internal SnowPanel(float scale, int density, bool windows, bool ground, bool paused,
-                           Action<string, int> onAction, int hz, int limit)
+        internal SnowPanel(float scale, Settings settings, bool paused, Action<string, int> onAction, int hz)
         {
             this.scale = scale;
-            this.density = density;
-            this.windows = windows;
-            this.ground = ground;
+            density = settings.Density;
+            windows = settings.Windows;
+            ground = settings.Ground;
+            autoPlow = settings.AutoPlow;
+            interval = remaining = settings.PlowSeconds;
             this.paused = paused;
             this.onAction = onAction;
             this.hz = hz;
-            this.limit = limit;
+            limit = settings.Limit;
             Text = AccessibleName = Strings.Title;
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
@@ -80,6 +83,15 @@ namespace KisMasali
             Invalidate(Rectangle.Ceiling(new RectangleF(16 * scale, 298 * scale, 312 * scale, 52 * scale)));
         }
 
+        internal void ShowPlowTime(int seconds, bool driving)
+        {
+            int value = driving ? -1 : seconds;
+            if (remaining == value) return;
+            remaining = value;
+            if (autoPlow)
+                Invalidate(Rectangle.Ceiling(new RectangleF(44 * scale, 374 * scale, 124 * scale, 23 * scale)));
+        }
+
         // Auto uses the monitor's native refresh. Only offer lower fixed caps.
         private int RateIndex
         {
@@ -98,6 +110,12 @@ namespace KisMasali
                     command = "windows"; windows = !windows; value = windows ? 1 : 0; break;
                 case GroundRow:
                     command = "ground"; ground = !ground; value = ground ? 1 : 0; break;
+                case AutoPlow:
+                    command = "autoPlow"; autoPlow = !autoPlow; value = autoPlow ? 1 : 0; break;
+                case Interval: case Shorter:
+                    int[] options = Settings.PlowIntervals;
+                    int next = (Array.IndexOf(options, interval) + options.Length + (id == Interval ? 1 : -1)) % options.Length;
+                    command = "plowSeconds"; value = interval = options[next]; break;
                 case Rate: case PreviousRate:
                     int count = Array.FindLastIndex(Limits, v => v < hz) + 1;
                     if (count < 2) return;
@@ -118,6 +136,9 @@ namespace KisMasali
         private int Hit(MouseEventArgs e)
         {
             Point p = new Point((int)(e.X / scale), (int)(e.Y / scale));
+            // The interval picker sits inside the toggle row.
+            if (Targets[Interval].Contains(p))
+                return p.X < Targets[Interval].Left + 31 ? Shorter : Interval;
             for (int i = 0; i < Targets.Length; i++)
             {
                 if (!Targets[i].Contains(p)) continue;
@@ -189,11 +210,16 @@ namespace KisMasali
                 Act(back ? PreviousRate : Rate);
                 return true;
             }
+            if (horizontal && focus == Interval)
+            {
+                Act(back ? Shorter : Interval);
+                return true;
+            }
             if (focus < 0) focus = back ? Dismiss : density;
             else if (focus < WindowsRow) focus = back ? Dismiss : WindowsRow;
             else if (back) focus = focus == WindowsRow ? density : focus - 1;
             else focus = focus == Dismiss ? density : focus + 1;
-            if (focus == Rate && hz <= Limits[1]) focus = back ? GroundRow : Build;
+            if (focus == Rate && hz <= Limits[1]) focus = back ? GroundRow : AutoPlow;
             Invalidate();
             return true;
         }
@@ -242,17 +268,18 @@ namespace KisMasali
             Option(g, WindowsRow, windows, Strings.Windows);
             Option(g, GroundRow, ground, Strings.Ground);
             DrawRate(g);
+            DrawAutoPlow(g);
 
-            Box(g, 20, 362, 304, 46, 10, Down(Build) ? 0xF49A31 : hover == Build ? 0xFFCF77 : Gold);
-            float snowman = ActionLabel(g, Build, Strings.Build, 32, 15, 384, Ink);
+            Box(g, 20, 412, 304, 46, 10, Down(Build) ? 0xF49A31 : hover == Build ? 0xFFCF77 : Gold);
+            float snowman = ActionLabel(g, Build, Strings.Build, 32, 15, 434, Ink);
             GraphicsState sprite = g.Save();
-            g.TranslateTransform(snowman, 370);
+            g.TranslateTransform(snowman, 420);
             g.ScaleTransform(.27f, .27f);
             SnowmanArt.Draw(g, .35f, hover == Build, 0);
             g.Restore(sprite);
-            Label(g, Strings.BuildHint, W / 2, 425, 13, Soft, false, true, 300);
+            Label(g, Strings.BuildHint, W / 2, 475, 13, Soft, false, true, 300);
 
-            Line(g, 0x2A465D, 1, 20, 447, 324, 447);
+            Line(g, 0x2A465D, 1, 20, 497, 324, 497);
             for (int i = Plow; i <= Quit; i++)
             {
                 Rectangle r = Targets[i];
@@ -260,24 +287,24 @@ namespace KisMasali
                     Box(g, r.X, r.Y + 5, r.Width, r.Height - 10, 8,
                         Down(i) ? 0x152F46 : i == Quit ? 0x643343 : 0x23475F);
             }
-            float dozer = ActionLabel(g, Plow, Strings.Plow, 34, 13.5f, 471, White);
+            float dozer = ActionLabel(g, Plow, Strings.Plow, 34, 13.5f, 521, White);
             sprite = g.Save();
-            g.TranslateTransform(dozer, 462);
+            g.TranslateTransform(dozer, 512);
             g.ScaleTransform(.255f, .255f);
             DozerArt.Draw(g, 0, 0, hover == Plow);
             g.Restore(sprite);
-            float pause = ActionLabel(g, Pause, paused ? Strings.Resume : Strings.Pause, 21, 13.5f, 471, White);
+            float pause = ActionLabel(g, Pause, paused ? Strings.Resume : Strings.Pause, 21, 13.5f, 521, White);
             if (paused)
-                Polygon(g, Ice, pause, 464, pause + 11, 471, pause, 478);
+                Polygon(g, Ice, pause, 514, pause + 11, 521, pause, 528);
             else
             {
-                Box(g, pause, 464, 4, 14, 1.5f, Ice);
-                Box(g, pause + 8, 464, 4, 14, 1.5f, Ice);
+                Box(g, pause, 514, 4, 14, 1.5f, Ice);
+                Box(g, pause + 8, 514, 4, 14, 1.5f, Ice);
             }
-            float exit = ActionLabel(g, Quit, Strings.Exit, 23, 13.5f, 471, White);
+            float exit = ActionLabel(g, Quit, Strings.Exit, 23, 13.5f, 521, White);
             using (Pen pen = Stroke(0xFF9C91, 1.9f))
-                g.DrawArc(pen, exit, 464, 14, 14, -49, 278);
-            Line(g, 0xFF9C91, 2, exit + 7, 463, exit + 7, 470);
+                g.DrawArc(pen, exit, 514, 14, 14, -49, 278);
+            Line(g, 0xFF9C91, 2, exit + 7, 513, exit + 7, 520);
 
             if (focus >= 0)
             {
@@ -314,6 +341,27 @@ namespace KisMasali
             Label(g, choice, 232.5f, 323, 13, White, true, true, 118);
         }
 
+        private void DrawAutoPlow(Graphics g)
+        {
+            Rectangle row = Targets[AutoPlow];
+            if (hover == AutoPlow)
+                Box(g, row.X, row.Y, row.Width, row.Height, 9, Down(AutoPlow) ? 0x1E435F : 0x16334C);
+            using (Pen clock = Stroke(Ice, 1.6f))
+                g.DrawEllipse(clock, 22, 355, 17, 17);
+            Line(g, Ice, 1.6f, 30.5f, 358.5f, 30.5f, 363.5f, 34, 365.5f);
+            Label(g, Strings.AutoPlow, 48, 363, 15, White, false, false, 116);
+            string status = Strings.PlowStatus(autoPlow, ground, paused, remaining);
+            Label(g, status, 48, 383.5f, 12.5f, autoPlow && ground && !paused ? Ice : Soft, false, false, 116);
+            Rectangle r = Targets[Interval];
+            Box(g, r.X, r.Y, r.Width, r.Height, 10, 0x1E3C55);
+            if (hover == Shorter || hover == Interval)
+                Box(g, hover == Shorter ? 174 : 245, 357, 24, 33, 7, Down(hover) ? 0x37617F : 0x30546E);
+            Line(g, Ice, 2, 188, 369, 183.5f, 373.5f, 188, 378);
+            Line(g, Ice, 2, 255, 369, 259.5f, 373.5f, 255, 378);
+            Label(g, Strings.PlowInterval(interval), 221.5f, 373, 13, White, true, true, 48);
+            Toggle(g, 373, autoPlow);
+        }
+
         private void Option(Graphics g, int id, bool enabled, string title)
         {
             Rectangle r = Targets[id];
@@ -332,6 +380,11 @@ namespace KisMasali
                 Line(g, Ice, 1.55f, 25, y + 4.5f, 27, y + 4.5f);
             }
             Label(g, title, 48, y - .5f, 15, White, false, false, 225);
+            Toggle(g, y, enabled);
+        }
+
+        private static void Toggle(Graphics g, int y, bool enabled)
+        {
             Box(g, 284, y - 11, 40, 22, 11, enabled ? Ice : 0x45617B);
             Dot(g, enabled ? Ink : White, enabled ? 313 : 295, y, 8);
         }

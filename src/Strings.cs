@@ -11,6 +11,7 @@ namespace KisMasali
                 WaitForPlow, Full, NoSurface, NotEnough, PickSpot, Place, MeltHint, WaveHint;
             internal string Snowfall, Windows, Ground, Rate, Measuring, Auto, Build, BuildHint,
                 Plow, Pause, Resume, Exit;
+            internal string AutoPlow, Off, Next, Plowing, GroundOff, Seconds, Minutes;
             internal string[] Levels;
         }
 
@@ -40,6 +41,20 @@ namespace KisMasali
         internal static string Build { get { return Text.Build; } }
         internal static string BuildHint { get { return Text.BuildHint; } }
         internal static string Plow { get { return Text.Plow; } }
+        internal static string AutoPlow { get { return Text.AutoPlow; } }
+        internal static string PlowInterval(int seconds)
+        {
+            return seconds < 60 ? seconds + " " + Text.Seconds : (seconds / 60) + " " + Text.Minutes;
+        }
+
+        internal static string PlowStatus(bool enabled, bool ground, bool paused, int remaining)
+        {
+            if (!enabled) return Text.Off;
+            if (paused) return Text.Paused;
+            if (!ground) return Text.GroundOff;
+            if (remaining < 0) return Text.Plowing;
+            return Text.Next + " " + (remaining / 60) + ":" + (remaining % 60).ToString("00");
+        }
         internal static string Pause { get { return Text.Pause; } }
         internal static string Resume { get { return Text.Resume; } }
         internal static string Exit { get { return Text.Exit; } }
@@ -64,6 +79,8 @@ namespace KisMasali
             {
                 case "tr": return new Copy {
                     Language = "tr", Settings = "Ayarlar", Paused = "Duraklatıldı",
+                    AutoPlow = "Otomatik küreme", Off = "Kapalı", Next = "Kalan", Plowing = "Küreniyor",
+                    GroundOff = "Birikme kapalı", Seconds = "sn", Minutes = "dk",
                     Snowfall = "Kar yağışı", Levels = new[] { "Hafif", "Orta", "Yoğun" },
                     Windows = "Pencerelerde biriksin", Ground = "Görev çubuğunda biriksin",
                     Rate = "Kare hızı", Measuring = "Ölçülüyor…", Auto = "Otomatik",
@@ -83,6 +100,8 @@ namespace KisMasali
                 };
                 case "de": return new Copy {
                     Language = "de", Settings = "Einstellungen", Paused = "Pausiert",
+                    AutoPlow = "Autom. Räumen", Off = "Aus", Next = "Noch", Plowing = "Räumt…",
+                    GroundOff = "Taskleiste aus", Seconds = "s", Minutes = "Min.",
                     Snowfall = "Schneefall", Levels = new[] { "Leicht", "Mittel", "Stark" },
                     Windows = "Schnee auf Fenstern", Ground = "Schnee auf der Taskleiste",
                     Rate = "Bildrate", Measuring = "Messung…", Auto = "Auto",
@@ -102,6 +121,8 @@ namespace KisMasali
                 };
                 case "es": return new Copy {
                     Language = "es", Settings = "Ajustes", Paused = "En pausa",
+                    AutoPlow = "Limpieza auto.", Off = "Desactivada", Next = "Faltan", Plowing = "Limpiando…",
+                    GroundOff = "Barra desactivada", Seconds = "s", Minutes = "min",
                     Snowfall = "Nevada", Levels = new[] { "Ligera", "Moderada", "Intensa" },
                     Windows = "Nieve en las ventanas", Ground = "Nieve en la barra de tareas",
                     Rate = "Fotogramas/s", Measuring = "Midiendo…", Auto = "Auto",
@@ -121,6 +142,8 @@ namespace KisMasali
                 };
                 case "fr": return new Copy {
                     Language = "fr", Settings = "Paramètres", Paused = "En pause",
+                    AutoPlow = "Déneigement auto", Off = "Désactivé", Next = "Dans", Plowing = "En cours…",
+                    GroundOff = "Barre désactivée", Seconds = "s", Minutes = "min",
                     Snowfall = "Chute de neige", Levels = new[] { "Faible", "Modérée", "Forte" },
                     Windows = "Neige sur les fenêtres", Ground = "Neige sur la barre des tâches",
                     Rate = "Images/s", Measuring = "Mesure…", Auto = "Auto",
@@ -140,6 +163,8 @@ namespace KisMasali
                 };
                 case "pt": return new Copy {
                     Language = "pt", Settings = "Configurações", Paused = "Em pausa",
+                    AutoPlow = "Limpeza auto.", Off = "Desativada", Next = "Faltam", Plowing = "Limpando…",
+                    GroundOff = "Barra desativada", Seconds = "s", Minutes = "min",
                     Snowfall = "Neve", Levels = new[] { "Leve", "Moderada", "Intensa" },
                     Windows = "Neve nas janelas", Ground = "Neve na barra de tarefas",
                     Rate = "Quadros/s", Measuring = "Medindo…", Auto = "Auto",
@@ -159,6 +184,8 @@ namespace KisMasali
                 };
                 case "it": return new Copy {
                     Language = "it", Settings = "Impostazioni", Paused = "In pausa",
+                    AutoPlow = "Pulizia automatica", Off = "Disattivata", Next = "Tra", Plowing = "In corso…",
+                    GroundOff = "Barra disattivata", Seconds = "s", Minutes = "min",
                     Snowfall = "Nevicata", Levels = new[] { "Leggera", "Moderata", "Intensa" },
                     Windows = "Neve sulle finestre", Ground = "Neve sulla barra delle applicazioni",
                     Rate = "Frame rate", Measuring = "Calcolo…", Auto = "Auto",
@@ -178,6 +205,8 @@ namespace KisMasali
                 };
                 case "ru": return new Copy {
                     Language = "ru", Settings = "Настройки", Paused = "Пауза",
+                    AutoPlow = "Автоуборка", Off = "Выключена", Next = "Через", Plowing = "Уборка…",
+                    GroundOff = "Панель выкл.", Seconds = "с", Minutes = "мин",
                     Snowfall = "Снегопад", Levels = new[] { "Слабый", "Средний", "Сильный" },
                     Windows = "Снег на окнах", Ground = "Снег на панели задач",
                     Rate = "Частота", Measuring = "Замер…", Auto = "Авто",
@@ -197,6 +226,8 @@ namespace KisMasali
                 };
                 default: return new Copy {
                     Language = "en", Settings = "Settings", Paused = "Paused",
+                    AutoPlow = "Auto plow", Off = "Off", Next = "Next in", Plowing = "Plowing…",
+                    GroundOff = "Taskbar snow off", Seconds = "sec", Minutes = "min",
                     Snowfall = "Snowfall", Levels = new[] { "Light", "Medium", "Heavy" },
                     Windows = "Let snow pile up on windows", Ground = "Let snow pile up on the taskbar",
                     Rate = "Frame rate", Measuring = "Measuring…", Auto = "Auto",

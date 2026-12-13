@@ -37,6 +37,8 @@ namespace KisMasali
         int nextStyle;
         int direction = 1;
         float truckX, distance;
+        double plowTimeLeft;
+        internal int PlowTimeLeft { get { return (int)Math.Ceiling(plowTimeLeft); } }
         bool hovered, wasDriving, parkDirty = true;
         internal bool Driving { get; private set; }
         internal bool Building { get { return placement != null; } }
@@ -86,6 +88,7 @@ namespace KisMasali
             var edge = new WindowEdges.Edge { Handle = IntPtr.Zero, Left = area.Left, Top = area.Bottom, Width = area.Width };
             edge.Visible.Add(new Rectangle(area.Left, area.Bottom, area.Width, area.Height));
             floor = new Drift(edge, scale, 59);
+            ResetPlowTimer();
             ChangeDensity();
             Refresh();
         }
@@ -160,6 +163,7 @@ namespace KisMasali
             if (time >= nextScan) Refresh();
             weather.Step(dt, time, active);
             if (Driving) Drive(dt);
+            else AdvancePlowTimer(dt);
 
             string hint = null;
             Point at = Point.Empty;
@@ -221,6 +225,20 @@ namespace KisMasali
             finally { if (updateHost) g.ResetTransform(); }
         }
 
+        internal void ResetPlowTimer()
+        {
+            plowTimeLeft = settings.PlowSeconds;
+        }
+
+        // Only count active snowfall time. Pausing the app stops scene ticks.
+        // A parked truck waits a full interval after either kind of pass.
+        internal void AdvancePlowTimer(double seconds)
+        {
+            if (!settings.AutoPlow || !settings.Ground || Building || Driving) return;
+            plowTimeLeft -= seconds;
+            if (plowTimeLeft <= 0) StartPlow();
+        }
+
         internal void StartPlow()
         {
             EndBuild();
@@ -232,6 +250,7 @@ namespace KisMasali
                 return;
             }
             Driving = true;
+            ResetPlowTimer();
             distance = 0;
             sweptArea = floor.Plow(direction == 1 ? area.Left : area.Right, Front);
         }
