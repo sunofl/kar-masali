@@ -1,8 +1,8 @@
-# Snow Tale · Kar Masalı 1.3
+# Snow Tale · Kar Masalı 1.4
 
 [Download for Windows](https://kar-masali.prettygardenia282765.chatgpt.site/KarMasali-Setup.exe) · [Website](https://kar-masali.prettygardenia282765.chatgpt.site/) · [Türkçe](README.md) · [MIT](LICENSE)
 
-Snow falls on your Windows desktop and collects on exposed window ledges and above the taskbar. Turn a drift into a snowman or send a little plow across the screen. The pile grows with the amount of snow the blade picks up.
+Snow falls on your Windows desktop and collects on exposed window ledges and above the taskbar. Turn a drift into a snowman or send a little plow across the screen. The tracks turn with the vehicle's motion. Snow packs against the blade, rolls down the pile and tumbles off the edge.
 
 ![A snowman on a window ledge and a plow above the taskbar](docs/Masaustu.png)
 

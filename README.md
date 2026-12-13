@@ -1,4 +1,4 @@
-# Kar Masalı · Snow Tale 1.3
+# Kar Masalı · Snow Tale 1.4
 
 [Windows için indir](https://kar-masali.prettygardenia282765.chatgpt.site/KarMasali-Setup.exe) · [Tanıtım sitesi](https://kar-masali.prettygardenia282765.chatgpt.site/) · [English](README.en.md) · [MIT](LICENSE)
 
@@ -10,7 +10,7 @@ Kar Masalı, Windows masaüstünde kar yağdıran küçük bir yılbaşı uygula
 
 ## Karla oyna
 
-- **Buldozere sol tıkla.** Topladığı kar arttıkça kepçenin önündeki yığın büyür. Karı ekranın dışına itip öbür uçta bekler. Yerdeki kardan adamlar buldozerin üzerinden atlar.
+- **Buldozere sol tıkla.** Paletler aracın aldığı yola göre döner. Kar, kepçenin önünde sıkışır, yükselir ve öne doğru yuvarlanır. Yerdeki kardan adamlar yığının üzerinden atlar. Buldozer karı ekranın dışına itip öbür uçta bekler.
 - **Buldozere sağ tıkla** veya saatin yanındaki kar tanesine tıkla. Simge görünmüyorsa gizli simgeleri gösteren oka bak.
 - **Kardan adam yap** düğmesine bas. Turkuaz çizginin üzerine geldiğinde önizlemeyi görürsün. Tıklayınca oradaki karı kullanarak kardan adam yaparsın. Esc veya sağ tık seçimi iptal eder. Yeni kürenmiş bir yerde önce karın yeniden birikmesi gerekir.
 - **Kardan adama sol tıkla** ve selamını izle. Sağ tıklarsan tekrar kara dönüşür.
