@@ -1,0 +1,11 @@
+/KarTest.exe
+/KarBench.exe
+/*.pdb
+/test-output/
+/KarMasali.exe
+/release/
+/sites/
+/website/KarMasali-Setup.exe
+/website/SHA256SUMS.txt
+/.vs/
+*.user
