@@ -1,4 +1,4 @@
-# Snow Tale · Kar Masalı 1.2
+# Snow Tale · Kar Masalı 1.3
 
 [Download for Windows](https://kar-masali.prettygardenia282765.chatgpt.site/KarMasali-Setup.exe) · [Website](https://kar-masali.prettygardenia282765.chatgpt.site/) · [Türkçe](README.md) · [MIT](LICENSE)
 
@@ -12,10 +12,13 @@ Use Windows 10 version 1607 or later, or Windows 11, with .NET Framework 4.8. Ru
 
 - Left-click the plow to clear the taskbar. Click again once it parks to send it back.
 - Right-click the plow or click the tray snowflake to change snowfall, frame rate and accumulation.
+- Turn on **Auto plow** and use the arrows to choose 30 seconds or 1, 2, 5, 10, 15 or 30 minutes. The menu shows the countdown. Auto plow is off by default and remembers your settings.
 - Choose **Build a snowman** and click a highlighted drift. Press Esc to cancel. Right-click a snowman to turn it back into snow.
 - Choose **Pause** to hide the overlay or **Exit** to close it. To uninstall, exit first and remove Snow Tale under Windows Settings → Apps.
 
-Only the primary display is used. Leave room above a window for snow to accumulate. Auto mode follows the display refresh rate. Actual FPS depends on workload. Settings are stored under `%LOCALAPPDATA%\KarMasali\ayarlar.txt`.
+You can still plow manually at any time. After each pass the countdown restarts when the plow parks. It pauses while you place a snowman, disable snow on the taskbar or pause the app. Switching off **Auto plow** lets the current pass finish.
+
+Only the primary display is used. Leave room above a window for snow to accumulate. Automatic frame rate follows the display refresh rate. Actual FPS depends on workload. Settings are stored under `%LOCALAPPDATA%\KarMasali\ayarlar.txt`.
 
 The app reads the Windows display language on launch. It supports English, Turkish, German, French, Italian, Portuguese, Russian and Spanish. Other languages fall back to English. The setup wizard uses Turkish or English.
 

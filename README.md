@@ -1,4 +1,4 @@
-# Kar Masalı · Snow Tale 1.2
+# Kar Masalı · Snow Tale 1.3
 
 [Windows için indir](https://kar-masali.prettygardenia282765.chatgpt.site/KarMasali-Setup.exe) · [Tanıtım sitesi](https://kar-masali.prettygardenia282765.chatgpt.site/) · [English](README.en.md) · [MIT](LICENSE)
 
@@ -10,7 +10,7 @@ Kar Masalı, Windows masaüstünde kar yağdıran küçük bir yılbaşı uygula
 
 ## Karla oyna
 
-- **Buldozere sol tıkla.** Topladığı kar arttıkça kepçenin önündeki yığın büyür. Karı ekranın dışına itip öbür uçta bekler. Sonraki geçişi yine sen başlatırsın. Yerdeki kardan adamlar buldozerin üzerinden atlar.
+- **Buldozere sol tıkla.** Topladığı kar arttıkça kepçenin önündeki yığın büyür. Karı ekranın dışına itip öbür uçta bekler. Yerdeki kardan adamlar buldozerin üzerinden atlar.
 - **Buldozere sağ tıkla** veya saatin yanındaki kar tanesine tıkla. Simge görünmüyorsa gizli simgeleri gösteren oka bak.
 - **Kardan adam yap** düğmesine bas. Turkuaz çizginin üzerine geldiğinde önizlemeyi görürsün. Tıklayınca oradaki karı kullanarak kardan adam yaparsın. Esc veya sağ tık seçimi iptal eder. Yeni kürenmiş bir yerde önce karın yeniden birikmesi gerekir.
 - **Kardan adama sol tıkla** ve selamını izle. Sağ tıklarsan tekrar kara dönüşür.
@@ -20,13 +20,17 @@ Kar Masalı, Windows masaüstünde kar yağdıran küçük bir yılbaşı uygula
 
 ![Kar Masalı menüsü](docs/Panel.png)
 
+**Otomatik küreme** ilk açılışta kapalıdır. Buldozere sağ tıkla, **Otomatik küreme** anahtarını aç ve oklarla süreyi seç. 30 saniye ya da 1, 2, 5, 10, 15 veya 30 dakika seçebilirsin. Kalan süreyi menüde görürsün. İstediğin zaman buldozere tıklayıp hemen küreyebilirsin. Bir sonraki geri sayım buldozer park ettiğinde başlar.
+
+Görev çubuğunda birikme kapalıyken, kardan adam yerleştirirken veya uygulama duraklatıldığında sayaç bekler. Otomatik küremeyi kapatırsan buldozer başladığı turu tamamlayıp park eder. Uygulama seçtiğin süreyi hatırlar.
+
 **Kare hızı** otomatik modda ana monitörün Windows'ta seçili yenileme hızını izler. 280 Hz bir monitörde saniyede 280 kare hedefler. Anlık FPS değeri uygulamanın ürettiği kareleri gösterir ve sistem yüküne göre değişebilir. Daha az kaynak kullanmak için oklarla 60, 120, 144, 165 veya 240 FPS sınırını seçebilirsin. Yalnızca monitör hızından düşük seçenekler görünür.
 
 Uygulama açılırken Windows görüntüleme dilini okur. Türkçe, İngilizce, Almanca, İspanyolca, Fransızca, İtalyanca, Portekizce ve Rusça desteklenir. Diğer dillerde İngilizce kullanılır. Dil değişikliğinden sonra uygulamadan çıkıp yeniden aç.
 
 Kar yoğunluğunu ve iki birikme seçeneğini değiştirebilirsin. Pencere üzerinde kar görmek için ekranı kaplayan bir pencereyi normal boyuta getir ve üstünde biraz boşluk bırak. Kardan adam için yaklaşık 100 piksel yükseklik gerekir. Çözünürlük veya çalışma alanı değiştiğinde sahne yenilenir.
 
-Uygulama açılışta kendiliğinden başlamaz. Kar taneleri ve birikmiş kar normal tıklamaları geçirir. Yerleştirme sırasında tek tıkla konum seçilir. 22 saniye işlem yapılmazsa seçim kapanır. Yoğunluk, kare hızı ve birikme tercihleri `%LOCALAPPDATA%\KarMasali\ayarlar.txt` içinde saklanır. Kardan adamlar ve kar miktarı oturuma özeldir.
+Uygulama açılışta kendiliğinden başlamaz. Kar taneleri ve birikmiş kar normal tıklamaları geçirir. Yerleştirme sırasında tek tıkla konum seçilir. 22 saniye işlem yapılmazsa seçim kapanır. Yoğunluk, kare hızı, birikme ve otomatik küreme tercihleri `%LOCALAPPDATA%\KarMasali\ayarlar.txt` içinde saklanır. Kardan adamlar ve kar miktarı oturuma özeldir.
 
 ## Kaynak kod
 
