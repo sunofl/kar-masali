@@ -24,10 +24,12 @@ namespace KisMasali
         Snowfall weather;
         Layer placement;
         GpuCanvas gpu;
-        readonly Bitmap[] waves = new Bitmap[2];
-        float sweptArea;
-        internal float PileHeight { get { return (float)Math.Sqrt(sweptArea) * .49f; } }
-        readonly Bitmap[] treads = new Bitmap[24];
+        readonly PlowedSnow load;
+        internal float PileHeight { get { return load.Height * scale; } }
+        internal float SweptArea { get { return load.Collected; } }
+        readonly Bitmap[] bodies = new Bitmap[4];
+        readonly Bitmap[,] treads;
+        readonly int trackTop, phases;
         Point shownAt, lastCursor;
         string shownHint;
         float lastPlacement;
@@ -36,7 +38,7 @@ namespace KisMasali
         string notice;
         int nextStyle;
         int direction = 1;
-        float truckX, distance;
+        float truckX, driveTime;
         double plowTimeLeft;
         internal int PlowTimeLeft { get { return (int)Math.Ceiling(plowTimeLeft); } }
         bool hovered, wasDriving, parkDirty = true;
@@ -49,7 +51,7 @@ namespace KisMasali
         {
             internal Layer Sprite;
             internal Drift Shelf;
-            internal float LocalX, Born, WaveUntil, LastDraw;
+            internal float LocalX, Born, WaveUntil, LastDraw, Jump;
             internal Point LastPosition;
             internal int Style;
             internal bool Hover;
@@ -69,6 +71,10 @@ namespace KisMasali
             this.settings = settings;
             this.menu = menu;
             truckSize = new Size(Px(90), Px(60));
+            load = new PlowedSnow(scale, random);
+            phases = (int)Math.Ceiling(DozerArt.TrackPeriod * truckSize.Width / 108f);
+            treads = new Bitmap[2, phases];
+            trackTop = (int)(truckSize.Height * 46 / 72f);
             friendSize = new Size(Px(74), Px(91));
             sky = new Layer(area.Size, false);
             if (accelerate)
@@ -168,7 +174,7 @@ namespace KisMasali
             string hint = null;
             Point at = Point.Empty;
             UpdateTruck(cursor, ref hint, ref at);
-            foreach (Friend f in friends) UpdateFriend(f, cursor, ref hint, ref at);
+            foreach (Friend f in friends) UpdateFriend(f, dt, cursor, ref hint, ref at);
             if (Building || PanelOpen) hint = null;
             else if (noticeUntil > time && !Driving)
             {
@@ -212,7 +218,7 @@ namespace KisMasali
                     if (d.Ground && Driving && gpu != null)
                         d.Paint(g, gpu, direction > 0 ? (int)Front : area.Left, direction > 0 ? area.Right : (int)Front);
                     else d.Paint(g, gpu);
-                if (Driving && settings.Ground) DrawBowWave(g);
+                if (Driving && settings.Ground) load.Paint(g, gpu, Front, area.Bottom, direction);
                 if (gpu != null) gpu.Finish();
                 if (updateHost)
                 {
@@ -251,8 +257,9 @@ namespace KisMasali
             }
             Driving = true;
             ResetPlowTimer();
-            distance = 0;
-            sweptArea = floor.Plow(direction == 1 ? area.Left : area.Right, Front);
+            driveTime = 0;
+            load.Clear();
+            load.Collect(floor.Plow(direction == 1 ? area.Left : area.Right, Front));
         }
 
         float Front { get { return truckX + (direction == 1 ? truckSize.Width : 0); } }
@@ -261,75 +268,34 @@ namespace KisMasali
         {
             float old = Front;
             float speed = Math.Max(215 * scale, area.Width / 6.6f);
-            float delta = dt * speed;
-            distance += delta / scale;
-            truckX += direction * delta;
             float left = area.Left + Px(12), right = area.Right - truckSize.Width - Px(12);
-            bool done = truckX >= right || truckX <= left;
-            truckX = Math.Max(left, Math.Min(right, truckX));
+            float travel = Math.Max(0, right - left);
+            // Integrate linear acceleration and braking analytically, including
+            // frames that straddle the start or end of a ramp.
+            float ramp = Math.Min(.21f, travel / speed);
+            float duration = travel / speed + ramp;
+            driveTime += dt;
+            float remaining = duration - driveTime;
+            float distance;
+            if (remaining <= 0) distance = travel;
+            else if (driveTime < ramp) distance = speed * driveTime * driveTime / (2 * ramp);
+            else if (remaining < ramp) distance = travel - speed * remaining * remaining / (2 * ramp);
+            else distance = speed * (driveTime - .5f * ramp);
+            truckX = direction > 0 ? left + distance : right - distance;
+            float velocity = dt > 0 ? Math.Abs(Front - old) / dt : 0;
             float snow = floor.Plow(old, Front);
-            sweptArea += snow;
-            if (snow > 0) weather.Spray(Front + direction * PileHeight * .42f, area.Bottom - PileHeight * .82f,
-                Math.Min(7, (int)(snow / (scale * scale) / 15) + 1), direction);
-            if (done)
-            {
-                floor.Plow(area.Left, area.Right);
-                if (sweptArea > 0) weather.Spray(Front, area.Bottom - PileHeight * .56f, 32, direction);
-                sweptArea = 0;
-                Driving = false;
-                direction *= -1;
-                parkDirty = true;
-            }
-        }
+            float edge = direction > 0 ? area.Right - Front : Front - area.Left;
+            load.Collect(snow);
+            load.Advance(dt, velocity, edge);
+            if (settings.Ground && snow > 0)
+                load.Spray(weather, snow, Front, area.Bottom, direction, velocity);
+            if (remaining > 0 || (load.Count > 0 && remaining > -.28f)) return;
 
-        void DrawBowWave(Graphics g)
-        {
-            // With a constant profile, doubling the collected area increases
-            // both dimensions by sqrt(2). There is no distance or size cap.
-            if (sweptArea <= 0) return;
-            float h = PileHeight, w = h * 1.68f;
-            float overlap = Math.Min(8 * scale, w * .27f);
-            float x = direction > 0 ? Front - overlap : Front + overlap - w;
-            int side = direction > 0 ? 0 : 1;
-            if (waves[side] == null) waves[side] = MakePile(direction < 0);
-            var wave = waves[side];
-            if (gpu != null)
-                gpu.Draw(wave, x, area.Bottom - h, 0, 0, wave.Width, wave.Height, false, w, h);
-            else g.DrawImage(wave, new RectangleF(x, area.Bottom - h, w, h));
-        }
-
-        static Bitmap MakePile(bool mirror)
-        {
-            var image = new Bitmap(336, 200, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-            using (var g = Graphics.FromImage(image))
-            using (var pile = new GraphicsPath())
-            using (var body = new LinearGradientBrush(new Point(0, 10), new Point(0, 201),
-                Color.White, Color.FromArgb(148, 202, 237)))
-            using (var rim = new Pen(Color.White, 9))
-            using (var edge = new Pen(Color.FromArgb(100, 57, 112, 170), 14))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                if (mirror) { g.TranslateTransform(image.Width, 0); g.ScaleTransform(-1, 1); }
-                pile.AddBezier(3, 208, 3, 153, 4, 116, 24, 79);
-                pile.AddBezier(24, 79, 34, 52, 45, 39, 63, 38);
-                pile.AddBezier(63, 38, 83, -7, 157, 2, 169, 46);
-                pile.AddBezier(169, 46, 194, 44, 223, 61, 231, 103);
-                pile.AddBezier(231, 103, 266, 103, 282, 128, 284, 149);
-                pile.AddBezier(284, 149, 308, 152, 324, 166, 331, 210);
-                g.DrawPath(edge, pile);
-                g.FillPath(body, pile);
-                g.DrawPath(rim, pile);
-                using (var glint = new Pen(Color.FromArgb(190, 255, 255, 255), 6))
-                {
-                    glint.StartCap = glint.EndCap = LineCap.Round;
-                    g.DrawBezier(glint, 60, 111, 81, 65, 138, 65, 155, 84);
-                    g.DrawBezier(glint, 147, 165, 164, 129, 208, 116, 239, 151);
-                }
-                g.FillEllipse(Brushes.White, 123, 128, 8, 8);
-                g.FillEllipse(Brushes.White, 107, 141, 5, 5);
-                g.FillEllipse(Brushes.White, 252, 168, 7, 7);
-            }
-            return image;
+            floor.Plow(area.Left, area.Right);
+            load.Clear();
+            Driving = false;
+            direction *= -1;
+            parkDirty = true;
         }
 
         void UpdateTruck(Point cursor, ref string hint, ref Point at)
@@ -345,20 +311,13 @@ namespace KisMasali
             {
                 var g = machine.Canvas;
                 g.Clear(Color.Transparent);
-                if (Driving)
+                if (Driving) DrawMovingTruck(g, hover || (int)(time * 5) % 2 == 0);
+                else
                 {
-                    // The tread pattern repeats every six design pixels.
-                    int phase = (int)distance % 6;
-                    bool light = hover || (int)(time * 5) % 2 == 0;
-                    int index = phase + (light ? 6 : 0) + (direction < 0 ? 12 : 0);
-                    if (treads[index] == null)
-                    {
-                        treads[index] = new Bitmap(truckSize.Width, truckSize.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-                        using (var art = Graphics.FromImage(treads[index])) PaintTruck(art, phase, true, light);
-                    }
-                    g.DrawImageUnscaled(treads[index], 0, 0);
+                    TransformTruck(g);
+                    DozerArt.Draw(g, 0, 0, hover);
+                    g.ResetTransform();
                 }
-                else PaintTruck(g, 0, false, hover);
                 if (machine.Visible) ShowTruck();
                 parkDirty = false;
             }
@@ -366,12 +325,46 @@ namespace KisMasali
             wasDriving = Driving;
         }
 
-        void PaintTruck(Graphics g, int phase, bool moving, bool light)
+        void TransformTruck(Graphics g)
         {
             if (direction < 0) g.TranslateTransform(truckSize.Width, 0);
             g.ScaleTransform(direction * truckSize.Width / 108f, truckSize.Height / 72f);
-            DozerArt.Draw(g, phase * 1.0472f, moving ? 1 : 0, light);
-            g.ResetTransform();
+        }
+
+        // Cache only the thin moving strip per phase. The cab and lights
+        // are independent of travel, and never need a full set of frames.
+        void DrawMovingTruck(Graphics g, bool light)
+        {
+            int side = direction > 0 ? 0 : 1;
+            int body = side * 2 + (light ? 1 : 0);
+            var format = System.Drawing.Imaging.PixelFormat.Format32bppPArgb;
+            if (bodies[body] == null)
+            {
+                bodies[body] = new Bitmap(truckSize.Width, truckSize.Height, format);
+                using (var art = Graphics.FromImage(bodies[body]))
+                {
+                    TransformTruck(art);
+                    DozerArt.DrawBody(art, 1, light);
+                }
+            }
+            g.DrawImageUnscaled(bodies[body], 0, 0);
+
+            // Use the actual pixel position of the layered window. A shoe
+            // travelling backwards along the lower run stays on the ground.
+            int start = side == 0 ? area.Left + Px(12) : area.Right - truckSize.Width - Px(12);
+            float travel = Math.Abs((int)truckX - start) * 108f / truckSize.Width;
+            int phase = (int)Math.Round(travel * phases / DozerArt.TrackPeriod) % phases;
+            if (treads[side, phase] == null)
+            {
+                treads[side, phase] = new Bitmap(truckSize.Width, truckSize.Height - trackTop, format);
+                using (var art = Graphics.FromImage(treads[side, phase]))
+                {
+                    art.TranslateTransform(0, -trackTop);
+                    TransformTruck(art);
+                    DozerArt.DrawTracks(art, phase * DozerArt.TrackPeriod / phases);
+                }
+            }
+            g.DrawImageUnscaled(treads[side, phase], 0, trackTop);
         }
 
         void ShowTruck()
@@ -519,17 +512,26 @@ namespace KisMasali
             f.Sprite.Dispose();
         }
 
-        void UpdateFriend(Friend f, Point cursor, ref string hint, ref Point at)
+        void UpdateFriend(Friend f, float dt, Point cursor, ref string hint, ref Point at)
         {
             if (!active.Contains(f.Shelf) || !Fits(f.Shelf, f.X)) { f.Sprite.Hide(); return; }
             float age = time - f.Born;
             int y = f.Shelf.Top - friendSize.Height - (int)Math.Min(Px(6), f.Shelf.Depth(f.X) * .37f);
             if (f.Shelf.Ground)
             {
-                float proximity = Math.Abs(f.X - truckX - truckSize.Width / 2f);
-                if (Driving && proximity < Px(133))
-                    y -= (int)(Px(84) * Math.Min(1, (Px(133) - proximity) / Px(58)));
-                else if (!Driving && proximity < Px(79)) { f.Sprite.Hide(); return; }
+                // Start the hop when the leading snow reaches the snowman.
+                // Smooth the crest so individual airborne grains cannot jerk it up.
+                float lift = 0;
+                if (Driving)
+                {
+                    float ahead = direction * (f.X - Front);
+                    float span = ahead > 0 ? load.Width * scale + Px(78) : truckSize.Width + Px(72);
+                    float t = ahead / span;
+                    lift = Math.Max(0, 1 - t * t) * Math.Max(Px(90), PileHeight + Px(24));
+                }
+                else if (Math.Abs(f.X - truckX - truckSize.Width / 2f) < Px(79)) { f.Sprite.Hide(); return; }
+                f.Jump += (lift - f.Jump) * (1 - (float)Math.Exp(-dt * 23));
+                y -= (int)Math.Round(f.Jump);
             }
             var p = new Point(f.X - friendSize.Width / 2, y);
             bool hover = !Building && !PanelOpen && new Rectangle(p, friendSize).Contains(cursor);
@@ -583,7 +585,8 @@ namespace KisMasali
             foreach (var f in friends) f.Sprite.Dispose();
             machine.Dispose();
             foreach (var b in treads) if (b != null) b.Dispose();
-            foreach (var b in waves) if (b != null) b.Dispose();
+            foreach (var b in bodies) if (b != null) b.Dispose();
+            load.Dispose();
             if (gpu != null) gpu.Dispose();
             sky.Dispose();
         }

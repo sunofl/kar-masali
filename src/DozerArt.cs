@@ -4,26 +4,28 @@ using System.Drawing.Drawing2D;
 
 namespace KisMasali
 {
-    // Facing right in a 108 x 72 frame. One revolution of drive advances
-    // the track by a single tread. At lift = 1 the cutting edge is down.
+    // Facing right in a 108 x 72 frame. Travel is measured in design pixels.
     internal static class DozerArt
     {
         private const int Ink = 0x132640, Steel = 0x536F8C, Ice = 0xB8E8FF;
         private const int Gold = 0xFFB41B, Sun = 0xFFE577, Amber = 0xE37713;
         private const int White = 0xFFFFFF, Red = 0xED3646;
 
-        internal static void Draw(Graphics g, float drive, float lift, bool hover)
+        internal static void Draw(Graphics g, float travel, float lift, bool hover)
+        {
+            DrawBody(g, lift, hover);
+            DrawTracks(g, travel);
+        }
+
+        internal static void DrawBody(Graphics g, float lift, bool hover)
         {
             GraphicsState saved = g.Save();
             try
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                float step = (float)(drive / (2 * Math.PI));
-                step -= (float)Math.Floor(step);
                 float drop = 3.5f * (Math.Max(0, Math.Min(1, lift)) - 1);
                 Cab(g, hover);
                 Chassis(g, drop, hover);
-                Tracks(g, step);
                 Plow(g, drop);
             }
             finally { g.Restore(saved); }
@@ -100,25 +102,68 @@ namespace KisMasali
             Line(g, Gold, 6, 66, 58, 93, 61 + drop);
         }
 
-        private static void Tracks(Graphics g, float step)
+        const float Straight = 52, Radius = 9.5f, HalfTurn = (float)Math.PI * Radius;
+        const int Links = 24;
+        // Two marked shoes are opposite each other. Each roller makes two
+        // complete turns per half lap, so the whole assembly repeats here.
+        internal const float TrackPeriod = Straight + HalfTurn;
+
+        internal static PointF TrackPoint(float travel, out float tx, out float ty)
         {
-            Box(g, 4, 49, 74, 20, 10, Steel, 2.5f);
-            for (int i = 0; i < 9; i++)
+            float s = travel % (2 * TrackPeriod);
+            if (s < 0) s += 2 * TrackPeriod;
+            bool lower = s >= TrackPeriod;
+            if (lower) s -= TrackPeriod;
+            float x, y;
+            if (s < Straight)
             {
-                float top = 13 + (i + step) * 6;
-                float bottom = 67 - (i + step) * 6;
-                Line(g, Ink, 2.6f, top, 50, top + 1, 53);
-                Line(g, Ink, 2.6f, bottom, 65, bottom + 1, 68);
+                x = 15 + s; y = 49.5f;
+                tx = 1; ty = 0;
             }
-            Box(g, 7, 52, 68, 14, 7, Ink, 0);
+            else
+            {
+                float angle = (s - Straight) / Radius;
+                tx = (float)Math.Cos(angle);
+                ty = (float)Math.Sin(angle);
+                x = 67 + Radius * ty; y = 59 - Radius * tx;
+            }
+            if (!lower) return new PointF(x, y);
+            tx = -tx; ty = -ty;
+            return new PointF(82 - x, 118 - y);
+        }
+
+        internal static void DrawTracks(Graphics g, float travel)
+        {
+            var saved = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Box(g, 3, 47, 76, 24, 12, Ink, 0);
+            for (int i = 0; i < Links; i++)
+            {
+                float tx, ty;
+                PointF p = TrackPoint(travel + (2 * TrackPeriod / Links) * i, out tx, out ty);
+                bool mark = i % 12 == 0;
+                int shoe = mark ? Gold : (i % 3 == 0 ? 0x9EC4D9 : 0x567691);
+                Line(g, shoe, 3.6f, p.X - 1.05f * tx, p.Y - 1.05f * ty,
+                                   p.X + 1.05f * tx, p.Y + 1.05f * ty);
+                Line(g, mark ? Sun : Ice, 1.05f, p.X + ty - 1.1f * tx, p.Y - tx - 1.1f * ty,
+                                              p.X + ty + 1.1f * tx, p.Y - tx + 1.1f * ty);
+            }
+            float angle = travel * (float)(4 * Math.PI) / TrackPeriod;
             for (int i = 0; i < 4; i++)
             {
-                float x = 15.5f + i * 17;
-                float r = i == 1 || i == 2 ? 5 : 6;
-                Oval(g, x - r, 59 - r, r * 2, r * 2, r == 5 ? 0x91B8CE : Gold, 0);
-                Line(g, r == 5 ? Ice : Sun, 1.6f, x - 2, 55.8f, x + 1, 55.4f);
-                Oval(g, x - 2.5f, 56.5f, 5, 5, Ink, 0);
+                bool end = i == 0 || i == 3;
+                float x = 15 + i * Straight / 3, r = end ? 6.6f : 5.8f;
+                Oval(g, x - r, 59 - r, r * 2, r * 2, end ? Gold : 0x8CB8D1, 0);
+                for (int j = 0; j < 3; j++)
+                {
+                    double a = angle + i * .8 + j * (2 * Math.PI / 3);
+                    float dx = (float)Math.Cos(a), dy = (float)Math.Sin(a);
+                    Line(g, j == 0 ? White : (end ? 0xA54D0E : 0x29435F), 2.1f,
+                         x + 2 * dx, 59 + 2 * dy, x + (r - 1.4f) * dx, 59 + (r - 1.4f) * dy);
+                }
+                Oval(g, x - 2.15f, 56.85f, 4.3f, 4.3f, Ink, 0);
             }
+            g.Restore(saved);
         }
 
         private static void Plow(Graphics g, float drop)

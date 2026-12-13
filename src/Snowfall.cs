@@ -77,17 +77,17 @@ namespace KisMasali
             f.Drift = Random(9, 28) * scale;
         }
 
-        internal void Spray(float x, float y, int amount, int direction)
+        internal void Spray(float x, float y, int amount, int direction, float carry = 0)
         {
             for (int i = 0; i < Math.Min(amount, 48); i++)
             {
                 var p = new Puff();
                 p.X = x + Random(-7, 7) * scale;
                 p.Y = y;
-                p.Vx = (Random(-82, 82) + direction * Random(90, 170)) * scale;
-                p.Vy = -Random(48, 189) * scale;
+                p.Vx = Random(-82, 82) * scale + direction * (carry * .87f + Random(25, 116) * scale);
+                p.Vy = -Random(48, direction == 0 ? 189 : 144) * scale;
                 p.Type = rng.Next(1, 5);
-                p.Life = Random(.29f, .72f);
+                p.Life = direction == 0 ? Random(.29f, .72f) : Random(.25f, .56f);
                 puffs[next] = p;
                 next = (next + 1) % puffs.Length;
             }
