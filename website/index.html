@@ -119,7 +119,7 @@ h1 strong { color: #a6ecff; font-weight: inherit }
   background: linear-gradient(to bottom,#d7edfa 20px,var(--paper));
   color: var(--ink);
 }
-#bank { position: absolute; width: 100%; height: 118px; bottom: calc(100% - 20px); pointer-events: none }
+#bank { position: absolute; width: 100%; height: 188px; bottom: calc(100% - 20px); pointer-events: none }
 .toy {
   position: absolute; bottom: calc(100% - 2px); width: var(--truck);
   background: transparent; z-index: 2; border-radius: 15px; left: 8%;
@@ -130,7 +130,10 @@ h1 strong { color: #a6ecff; font-weight: inherit }
 .toy:focus-visible { outline-color: #156a93 }
 .toy[aria-disabled=true] { cursor: default }
 .toy[aria-disabled=true] .invite { opacity: 0 }
-.toy.return img { transform: scaleX(-1) }
+.toy.return :is(img,canvas) { transform: scaleX(-1) }
+.toy canvas { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.toy[aria-disabled=true] canvas { display: block }
+.toy[aria-disabled=true] img { transition: none }
 .invite {
   color: #164261;
   font: 600 clamp(15px,1.1vw,18px)/1.4 "Segoe UI", sans-serif;
@@ -288,13 +291,14 @@ footer { background: var(--sky); color: #fff }
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><path d="M0 0h10v10H0zM12 0h10v10H12zM0 12h10v10H0zM12 12h10v10H12z"/></svg>
         <span lang="tr">Windows için indir</span><span lang="en">Download for Windows</span>
       </a>
-      <p class="meta">Windows 10/11 <i></i> <span lang="tr">Sürüm 1.3.0</span><span lang="en">Version 1.3.0</span></p>
+      <p class="meta">Windows 10/11 <i></i> <span lang="tr">Sürüm 1.4.0</span><span lang="en">Version 1.4.0</span></p>
     </div>
     <div class="road">
       <canvas id="bank" aria-hidden="true"></canvas>
       <div class="friend" aria-hidden="true"><img src="./assets/snowman.png" width="352" height="432" alt=""></div>
       <button class="toy">
         <img src="./assets/dozer.png" width="432" height="288" alt="">
+        <canvas id="tracks" width="324" height="216" aria-hidden="true"></canvas>
         <span class="invite">
           <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5q0 6-5 6h-4q-2 0-4-2l-4-5c-1-2 1-4 3-3l2 2Z"/></svg>
           <span lang="tr">Karı küre</span><span lang="en">Try the plow</span>
@@ -308,7 +312,7 @@ footer { background: var(--sky); color: #fff }
       <ol>
         <li><h3><span lang="tr">Yağışı ayarla</span><span lang="en">Set the snowfall</span></h3><p><span lang="tr">Bildirim alanındaki kar tanesine tıkla. Üç yağış düzeyinden birini seç ve karın nerede birikeceğini ayarla.</span><span lang="en">Click the snowflake in the system tray. Pick one of three snowfall levels and choose where snow can pile up.</span></p></li>
         <li><h3><span lang="tr">Kardan adam yap</span><span lang="en">Build a snowman</span></h3><p><span lang="tr">Buldozere sağ tıkla. <b>Kardan adam yap</b> seçeneğini seç, sonra bir kar yığınına tıkla. Kardan adama sağ tıklarsan yeniden kara dönüşür.</span><span lang="en">Right-click the plow and choose <b>Build a snowman</b>. Click a pile of snow to bring it to life. Right-click the snowman to turn it back into snow.</span></p></li>
-        <li><h3><span lang="tr">Yolu aç</span><span lang="en">Clear a path</span></h3><p><span lang="tr">Buldozere sol tıkla ve kepçedeki karın büyümesini izle. Düzenli temizlik için sağ tıkla, <b>Otomatik küreme</b> ayarını aç ve 30 saniye ile 30 dakika arasında bir süre seç.</span><span lang="en">Left-click the plow and watch the pile grow. To keep the taskbar clear, right-click the plow, turn on <b>Auto plow</b> and choose an interval from 30 seconds to 30 minutes.</span></p></li>
+        <li><h3><span lang="tr">Yolu aç</span><span lang="en">Clear a path</span></h3><p><span lang="tr">Buldozere sol tıkla. Paletler dönerken kar kepçede sıkışır ve öne yuvarlanır. Düzenli temizlik için sağ tıkla, <b>Otomatik küreme</b> ayarını aç ve 30 saniye ile 30 dakika arasında bir süre seç.</span><span lang="en">Left-click the plow. Watch the tracks turn and the snow tumble over the blade. For regular passes, right-click the plow, turn on <b>Auto plow</b> and choose an interval from 30 seconds to 30 minutes.</span></p></li>
       </ol>
     </div>
     <figure>
@@ -411,33 +415,118 @@ function paintSky(t,dt) {
     circle(sky,f.x,f.y,f.r);
   }
 }
-function paintRoad(t) {
+// Match the 108 x 72 desktop artwork. The upper and lower runs move
+// in opposite directions, connected by a half circle at each end.
+const tracks = $('#tracks').getContext('2d');
+function paintTracks(distance) {
+  const lap = 52 + Math.PI * 9.5, ink = '#132640', gold = '#ffb41b';
+  const travelPx = distance * 108 / size;
+  const line = (x,y,u,v,w,c) => {
+    tracks.strokeStyle = c; tracks.lineWidth = w;
+    tracks.beginPath(); tracks.moveTo(x,y); tracks.lineTo(u,v); tracks.stroke();
+  };
+  tracks.setTransform(3,0,0,3,0,0);
+  tracks.clearRect(0,0,108,72); tracks.lineCap = 'round';
+  line(15,59,67,59,24,ink);
+  for (let i=0;i<24;i++) {
+    const s = (travelPx + i * lap / 12) % (2*lap);
+    const d = s % lap, flip = s < lap ? 1 : -1;
+    const a = Math.max(0,d-52) / 9.5;
+    const u = flip * Math.cos(a), v = flip * Math.sin(a);
+    const x = 41 + (Math.min(d,52)-26)*flip + 9.5*v, y = 59-9.5*u;
+    line(x-u,y-v,x+u,y+v,3.6,i%12===0 ? gold : i%3===0 ? '#9ec4d9' : '#567691');
+    line(x-u+v,y-v-u,x+u+v,y+v-u,1,'#dff6ff');
+  }
+  for (let i=0;i<4;i++) {
+    const x = 15+i*52/3, r = i===0 || i===3 ? 6.6 : 5.8;
+    tracks.fillStyle = r>6 ? gold : '#8cb8d1'; circle(tracks,x,59,r);
+    for (let n=0;n<3;n++) {
+      const a = travelPx*4*Math.PI/lap + i*.8 + n*2*Math.PI/3;
+      line(x,59,x+(r-1.4)*Math.cos(a),59+(r-1.4)*Math.sin(a),2.1,n ? ink : '#fff');
+    }
+    tracks.fillStyle = ink; circle(tracks,x,59,2.15);
+  }
+}
+function groundHeight(x) {
+  return 12+4*Math.sin(x*.022)+3*Math.cos(x*.041)+1.7*Math.cos(x*.145);
+}
+// Small blade-local solver for the interactive preview. The desktop
+// version also models friction between neighbouring grains.
+function moveSnow(run, dt, front) {
+  const grains = run.grains, speed = span / run.duration;
+  const step = 1/120;
+  run.time += dt;
+  while (run.time >= step) {
+    run.time -= step;
+    if (run.progress < 1) run.feed += speed * step * groundHeight(front) * .32;
+    while (run.feed >= 59) {
+      run.feed -= 59;
+      grains.push({x:3+Math.random()*7,y:4,vx:-speed*.23,vy:45+85*Math.random(),r:1,size:3.6+Math.random()*1.8});
+    }
+    for (const p of grains) {
+      p.ox=p.x; p.oy=p.y; p.r=Math.min(p.size,p.r+.8);
+      p.vy -= 1600 * step;
+      if (p.y<p.r+2) p.vx -= (p.vx+speed)*.032;
+      if (run.progress===1) p.vx = Math.max(p.vx,400+left*2);
+      p.x+=p.vx*step; p.y+=p.vy*step;
+    }
+    for (let pass=0;pass<3;pass++) {
+      for (let i=0;i<grains.length;i++) {
+        const p=grains[i];
+        for (let j=0;j<i;j++) {
+          const q=grains[j], dx=p.x-q.x, dy=p.y-q.y, gap=p.r+q.r, d2=dx*dx+dy*dy;
+          if (d2>=gap*gap || d2===0) continue;
+          const f=.49*(gap / Math.sqrt(d2)-1);
+          p.x+=dx*f; q.x-=dx*f; p.y+=dy*f; q.y-=dy*f;
+        }
+        p.y=Math.max(p.y,p.r);
+        const wall=p.y<14 ? -2-p.y*.5 : -9+(p.y-14)*.26;
+        const overlap=Math.max(0,wall+p.r-p.x);
+        p.x+=overlap;
+        if(p.y<14) p.y+=overlap*.2;
+      }
+    }
+    for (let i=grains.length-1;i>=0;i--) {
+      const p=grains[i];
+      p.vx=(p.x-p.ox)*.956/step;
+      p.vy=Math.min(193,(p.y-p.oy)*.963/step);
+      if (p.x>(direction===1 ? W-front : front)+12) grains.splice(i,1);
+    }
+  }
+}
+function paintRoad(dt) {
   const x = left + position*span;
   plow.style.left = x + 'px';
-  const front = x + (direction === 1 ? size*.96 : size*.04);
+  const front = x + (direction === 1 ? size*.985 : size*.015);
   const passing = !travel ? 0 : Math.max(0,1-Math.abs(hop-x-size/2)/size*.83);
   friend.querySelector('img').style.translate = '0 ' + (-Math.min(1,passing*2)*size*.84) + 'px';
-  const y = 98;
-  bank.clearRect(0,0,W,118);
+  const y = 168;
+  bank.clearRect(0,0,W,188);
   bank.fillStyle = '#b0d7ef';
   bank.beginPath();
   bank.moveTo(0,y);
   for (let p=0;p<=W+4;p+=4) {
     const behind = (p-front)*direction<0;
     const clear = travel ? (behind ? 1 : 0) : cleared;
-    const drift = 12+4*Math.sin(p*.022)+3*Math.cos(p*.041)+1.7*Math.cos(p*.145);
+    const drift = groundHeight(p);
     bank.lineTo(p,y-((1-clear)*drift));
   }
-  bank.lineTo(W,118); bank.lineTo(0,118); bank.closePath(); bank.fill();
+  bank.lineTo(W,188); bank.lineTo(0,188); bank.closePath(); bank.fill();
   bank.strokeStyle = '#fff'; bank.lineWidth = 3; bank.stroke();
   if (travel) {
-    const height = Math.min(65, size*(.13+.40*travel.progress));
-    bank.fillStyle = '#fff';
-    circle(bank,front+direction*height*.39,y-height*.4,height*.61);
-    circle(bank,front+direction*height*.93,y-height*.15,height*.39);
-    for (let i=0; i<15; ++i) {
-      const f = (t*.002+i*.117)%1;
-      circle(bank,front+direction*f*(height+35),y-8-Math.sin(f*Math.PI)*height*(1+i%3*.23),2+i%4);
+    paintTracks(travel.progress * span);
+    moveSnow(travel,dt,front);
+    const rim = new Map();
+    for(const p of travel.grains) {
+      const k = Math.floor(p.x/12);
+      rim.set(k,Math.max(rim.get(k)||0,p.y));
+    }
+    for (const p of travel.grains) {
+      const shade = (rim.get(Math.floor(p.x/12))-p.y)/26;
+      bank.fillStyle = shade<.14 ? '#fff' : shade<.5 ? '#e7f6ff' : shade<.88 ? '#d2eafb' : '#b6dcf6';
+      circle(bank,front+direction*p.x,y-p.y,p.r*1.58);
+      bank.fillStyle = '#ffffffa6';
+      circle(bank,front+direction*p.x-1,y-p.y-3,1.1);
     }
   }
   bank.fillStyle = '#d7edfa';
@@ -450,18 +539,18 @@ function step(t) {
     last = t;
     if (!reduce.matches) paintSky(t,dt);
     if (travel) {
-      const progress = travel.progress = reduce.matches ? 1 : Math.min(1, (t-travel.start)/travel.duration);
+      const progress = travel.progress = reduce.matches ? 1 : Math.min(1, travel.progress + dt/travel.duration);
       position = direction === 1 ? progress : 1-progress;
-      if (progress === 1) {
+      if (progress === 1 && (reduce.matches || !travel.grains.length)) {
         direction *= -1;
         travel = null;
         cleared = 1;
         plow.classList.toggle('return',direction === -1);
         plow.setAttribute('aria-disabled','false');
       }
-      paintRoad(t);
+      paintRoad(dt);
     } else if (cleared > 0) {
-      cleared = reduce.matches ? 0 : Math.max(0,cleared-dt/5); paintRoad(t);
+      cleared = reduce.matches ? 0 : Math.max(0,cleared-dt/5); paintRoad(0);
     }
   }
   schedule();
@@ -472,7 +561,8 @@ function schedule() {
 plow.onclick = () => {
   if (travel) return;
   plow.setAttribute('aria-disabled','true');
-  travel = {start:performance.now(),duration:Math.max(1850,Math.min(5600,span*3.8)),progress:0};
+  last = performance.now();
+  travel = {duration:Math.max(1.85,Math.min(5.6,span*.0038)),progress:0,time:0,feed:0,grains:[]};
   schedule();
 };
 new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule() }).observe(hero);
