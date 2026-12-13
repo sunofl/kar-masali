@@ -45,8 +45,11 @@ namespace KisMasali
                     ulong start, end;
                     QueryProcessCycleTime(process.Handle, out start);
                     TimeSpan cpu = process.TotalProcessorTime;
+                    bool plowing = s.Driving;
                     sw.Restart();
-                    while (sw.Elapsed.TotalSeconds < (cap == 0 ? 3 : 1.6))
+                    // Include the dense final metres and the last roll off screen.
+                    while (plowing ? s.Driving && sw.Elapsed.TotalSeconds < 10 :
+                                     sw.Elapsed.TotalSeconds < (cap == 0 ? 3 : 1.6))
                     {
                         if (FrameClock.PendingMessages()) Application.DoEvents();
                         if (!clock.Wait(s.FrameReady, hz, cap)) continue;
@@ -60,6 +63,7 @@ namespace KisMasali
                         n++;
                     }
                     sw.Stop();
+                    if (plowing && s.Driving) return 5;
                     QueryProcessCycleTime(process.Handle, out end);
                     if (s.FrameReady == IntPtr.Zero) return 4;
                     times.Sort();
@@ -67,11 +71,11 @@ namespace KisMasali
                     Console.WriteLine("Render median {0:F3} ms, p95 {1:F3}, p99 {2:F3}", draws[n/2], draws[(int)(n*.95)], draws[(int)(n*.99)]);
                     double real = n / sw.Elapsed.TotalSeconds;
                     Console.WriteLine("density {0}, plow {1}, goal {2}, measured {3:F1} FPS, median {4:F2} ms, p95 {5:F2} ms, avg CPU {6:F2}%, {7:F2} M cycles/frame",
-                        settings.Density, s.Driving, target, real, times[times.Count/2], times[(int)(times.Count*.95)],
+                        settings.Density, plowing, target, real, times[times.Count/2], times[(int)(times.Count*.95)],
                         (process.TotalProcessorTime - cpu).TotalSeconds * 100 / sw.Elapsed.TotalSeconds / Environment.ProcessorCount,
                         (end - start) / 1e6 / n);
                     if (cap == 240) { settings.Density = 2; s.ChangeDensity(); }
-                    else if (settings.Density == 2) s.StartPlow();
+                    else if (settings.Density == 2 && !plowing) s.StartPlow();
                 }
             }
             return 0;

@@ -33,6 +33,8 @@ namespace KisMasali
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
                 RefreshRates();
                 PlowOptions();
+                TrackMotion();
+                SnowPhysics();
                 Profile();
                 RunScene(1);
                 RunScene(1.5f);
@@ -137,6 +139,62 @@ namespace KisMasali
             }
         }
 
+        static void TrackMotion()
+        {
+            float tx, ty;
+            float half = DozerArt.TrackPeriod;
+            PointF top = DozerArt.TrackPoint(10, out tx, out ty);
+            PointF basePoint = DozerArt.TrackPoint(half + 10, out tx, out ty);
+            Check(top.Y < basePoint.Y && tx == -1 && ty == 0, "tread orientation");
+            for (int i = 1; i <= 40; i++)
+            {
+                PointF bottom = DozerArt.TrackPoint(half + 10 + i, out tx, out ty);
+                PointF upper = DozerArt.TrackPoint(10 + i, out tx, out ty);
+                Check(Math.Abs(bottom.X + i - basePoint.X) < .001, "bottom shoe slides on the road");
+                Check(Math.Abs(upper.X - i - top.X) < .001, "return run speed");
+            }
+            PointF last = top;
+            for (int k = 1; k <= 360; k++)
+            {
+                PointF next = DozerArt.TrackPoint(10 + k * (2 * half / 360), out tx, out ty);
+                float x = next.X - last.X, y = next.Y - last.Y;
+                Check(Math.Abs(Math.Sqrt(x * x + y * y) - 2 * half / 360) < .001, "non-uniform track speed");
+                Check(Math.Abs(tx * tx + ty * ty - 1) < .001, "invalid track tangent");
+                last = next;
+            }
+            Check(Math.Abs(last.X - top.X) < .001 && Math.Abs(last.Y - top.Y) < .001, "open track");
+        }
+
+        static void SnowPhysics()
+        {
+            float reference = 0;
+            foreach (int hz in new[] { 60, 144, 280 })
+            using (var load = new PlowedSnow(1, new Random(27)))
+            {
+                load.Advance(.5, 300, 1500);
+                Check(load.Count == 0 && load.Height == 0, "empty blade produced a mound");
+                load.Collect(13000);
+                for (int i = 0; i < hz; i++) load.Advance(1.0 / hz, 300, 1500);
+                Check(load.Count > 40 && load.Width > 0 && load.Height > 0, "missing collected grains");
+                if (hz == 60) reference = load.Width;
+                Check(Math.Abs(load.Width - reference) < 1, "simulation depends on display rate");
+                int initial = load.Count;
+                float peak = load.Height;
+                load.Advance(.8, 0, 1500);
+                Check(load.Count == initial && Math.Abs(load.Height - peak) > .1, "load did not settle at rest");
+                load.Collect(18000);
+                load.Advance(.65, 300, 1500);
+                Check(load.Count > initial * 2 && load.Width > reference, "collection was capped");
+                int full = load.Count;
+                load.Advance(.1, 300, 80);
+                Check(load.Count > 0 && load.Count < full, "snow should leave the edge progressively");
+                load.Advance(.45, 0, 12);
+                Check(load.Count == 0 && load.Height == 0, "last grains stuck to blade");
+                load.Clear();
+                Check(load.Collected == 0, "snow carried into next pass");
+            }
+        }
+
         static void Profile()
         {
             var edge = new WindowEdges.Edge { Handle = (IntPtr)2, Left = 50, Top = 180, Width = 540 };
@@ -223,17 +281,19 @@ namespace KisMasali
                     Check(s.PlowTimeLeft == 30, "manual pass did not restart countdown");
                     float start = Read<float>(s, "truckX");
                     int frames = 0;
-                    float lastHeight = s.PileHeight;
-                    float middle = 0;
+                    float previousArea = 0, middle = 0, later = 0;
                     while (s.Driving && frames++ < 100)
                     {
                         s.Tick(.10f, point);
                         if (!s.Driving) break;
-                        Check(s.PileHeight >= lastHeight, "snow fell out of the blade");
-                        lastHeight = s.PileHeight;
-                        if (frames == 26) middle = lastHeight;
+                        // A rolling pile settles and breaks apart. The total
+                        // collected area, not its peak height, is monotone.
+                        Check(s.SweptArea >= previousArea, "lost collected snow");
+                        previousArea = s.SweptArea;
+                        if (frames == 22) middle = s.SweptArea;
+                        if (frames == 45) later = s.SweptArea;
                     }
-                    Check(middle > 0 && lastHeight > middle * 1.2f, "pile stopped growing early");
+                    Check(middle > 0 && later > middle * 1.4f, "collection stopped early");
                     Check(s.PileHeight == 0, "pile not emptied at edge");
                     Check(!s.Driving && s.Count == 1, "plow did not finish or removed snowman");
                     Check((Read<float>(s, "truckX") > start) == (turn == 0), "incorrect direction");
