@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071b35">
+<meta name="description" content="Snow Tale brings falling snow, snowmen and a little plow to your Windows desktop.">
+<title>Snow Tale · Snow for your Windows desktop</title>
+<link rel="icon" href="./assets/icon.ico">
+<script>
+  let lang = navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+  try {
+    const stored = localStorage.getItem('snow-tale-language');
+    if (stored === 'tr' || stored === 'en') lang = stored;
+  } catch {}
+  document.documentElement.lang = lang;
+</script>
+<style>
+:root {
+  --ink: #0b2744;
+  --pen: #314f69;
+  --gold: #ffce64;
+  --sky: #071b35;
+  --paper: #f5fbff;
+  --cyan: #83e1ec;
+  --page: min(84%, 1344px);
+  --display: "Segoe UI Variable Display", "Segoe UI", "Trebuchet MS", ui-rounded, sans-serif;
+  color: var(--ink);
+  font: 17px/1.55 "Segoe UI", "Trebuchet MS", sans-serif;
+  background: var(--paper);
+  scroll-behavior: smooth;
+}
+* { box-sizing: border-box }
+html[lang=en] [lang=tr], html[lang=tr] [lang=en] { display: none !important }
+body, h1, h2, h3, p, figure, ol { margin: 0 }
+h1,h2,h3,.brand,.download { font-family: var(--display); line-height: 1.1; font-weight: 800 }
+a { color: inherit; text-decoration: none }
+button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; padding: 0 }
+img,svg { display: block }
+:focus-visible { outline: 3px solid #1385df; outline-offset: 6px }
+.hero :focus-visible,footer :focus-visible { outline-color: var(--gold) }
+.wrap { width: var(--page); margin-inline: auto }
+.hero {
+  --road: clamp(44px, 7.5vh, 92px);
+  --truck: clamp(112px, min(10.5vw,17vh), 184px);
+  --scene: min(49vw,86%);
+  min-height: max(720px, 100svh);
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  color: #f8fcff;
+  background:
+    radial-gradient(ellipse at 73% 78%, #43aac5 0, #19688e 29%, transparent 62%),
+    linear-gradient(157deg,#05142e 6%, #0d3154 56%,#215b7b 85%);
+}
+.landscape {
+  position: absolute;
+  z-index: -3;
+  width: 100%;
+  height: var(--scene);
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+#flakes { position: absolute; width: 100%; height: 100%; inset: 0; z-index: -1; pointer-events: none }
+header,nav,.brand,.languages,.links,.download,.meta,.signature { display: flex; align-items: center }
+header { padding-top: clamp(22px, 3.7vh, 46px); justify-content: space-between }
+.brand { gap: 11px; font-size: 25px; letter-spacing: -.015em; white-space: nowrap }
+.brand img { width: 44px; height: 44px }
+nav { gap: clamp(20px, 3vw, 56px); font-size: 16px; font-weight: 600 }
+.links { gap: clamp(18px, 2.3vw, 40px) }
+.links a, footer a { padding-block: 8px; transition: color .2s }
+.links a:hover, footer a:hover { color: var(--gold) }
+.languages {
+  padding: 3px; border: 1px solid #9bdbff54; border-radius: 13px;
+  background: #00152950; gap: 2px;
+}
+.languages button {
+  padding: 7px 12px; border-radius: 9px; color: #dff7ff;
+  font-size: 14px; font-weight: 700; line-height: 1.25;
+}
+.languages button:hover { background: #ffffff22 }
+.languages button[aria-pressed=true] { color: var(--ink); background: #e0f7ff }
+.menu { display: none }
+.intro { padding: 44px 0 max(200px, min(17vw,26vh)); margin-block: auto }
+h1 {
+  font-size: clamp(57px,min(6.18vw,10.2vh),108px);
+  letter-spacing: -.024em;
+  line-height: 1.065;
+  text-shadow: 0 4px 1px #04162c26;
+  text-wrap: balance;
+}
+h1 strong { color: #a6ecff; font-weight: inherit }
+.lead { color: #e2f1fc; font-size: clamp(18px,1.46vw,24px); max-width: min(40vw, 26em); line-height: 1.55; margin: 1.15em 0 1.55em; text-wrap: pretty }
+.download {
+  display: inline-flex;
+  gap: 14px;
+  font-size: clamp(18px,1.35vw,22px);
+  font-weight: 750;
+  letter-spacing: -.015em;
+  white-space: nowrap;
+  padding: 1.03em 1.52em;
+  color: #142844;
+  border-radius: 16px;
+  background: var(--gold);
+  box-shadow: 0 4px 0 #d99130, 0 12px 26px #01204140;
+  transition: transform .2s, background .2s, box-shadow .2s;
+}
+.download:hover { transform: translateY(-3px); background: #ffdc84; box-shadow: 0 6px 0 #d99130,0 15px 30px #031c3940 }
+.download:active { transform: translateY(3px); box-shadow: 0 1px 0 #d99130 }
+.meta { color: #d9f0ff; font-size: 15px; font-weight: 500; margin-top: 20px; gap: 12px }
+.meta i { width: 4px; height: 4px; background: #abdffb; border-radius: 50% }
+.road {
+  height: var(--road);
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(to bottom,#d7edfa 20px,var(--paper));
+  color: var(--ink);
+}
+#bank { position: absolute; width: 100%; height: 118px; bottom: calc(100% - 20px); pointer-events: none }
+.toy {
+  position: absolute; bottom: calc(100% - 2px); width: var(--truck);
+  background: transparent; z-index: 2; border-radius: 15px; left: 8%;
+}
+.toy img, .friend img { width: 100%; height: auto; position: relative }
+.toy img { transition: translate .2s }
+.toy:not([aria-disabled=true]):is(:hover,:focus-visible) img { translate: 0 -4px }
+.toy:focus-visible { outline-color: #156a93 }
+.toy[aria-disabled=true] { cursor: default }
+.toy[aria-disabled=true] .invite { opacity: 0 }
+.toy.return img { transform: scaleX(-1) }
+.invite {
+  color: #164261;
+  font: 600 clamp(15px,1.1vw,18px)/1.4 "Segoe UI", sans-serif;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  position: absolute;
+  top: 52%; left: calc(100% + 20px);
+  white-space: nowrap; transition: opacity .2s;
+}
+.return .invite { top: calc(100% + 6px); left: auto; right: 0 }
+.friend { position: absolute; bottom: calc(100% - 1px); width: calc(var(--truck) * .76); left: 69%; z-index: 1 }
+.friend::before,.toy::before { content: ""; position: absolute; height: 12px; bottom: -5px; left: -6%; width: 112%; border-radius: 50%; background: #6aabcf47 }
+.friend::before { width: 78%; left: 11% }
+.guide { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 6%; max-width: 1150px; padding-block: clamp(90px,9vw,164px) }
+h2 { font-size: clamp(40px,4.6vw,68px); letter-spacing: -.045em; line-height: 1.08; text-wrap: balance }
+h3 { font-size: clamp(22px,1.8vw,28px); font-weight: 750; letter-spacing: -.025em }
+ol { padding: 0; list-style: none; counter-reset: steps; margin-top: 44px }
+li { padding-left: 64px; position: relative; counter-increment: steps }
+li+li { margin-top: 36px }
+li::before {
+  content: counter(steps);
+  position: absolute; left: 0; top: -4px;
+  width: 42px; height: 42px; background: #caedf9; color: #0c456a;
+  text-align: center; border-radius: 50%;
+  font: 800 20px/42px var(--display);
+}
+li:nth-child(2)::before { background: #ffdf9f; color: #59340e }
+li:nth-child(3)::before { background: #b3eee6; color: #07464b }
+li p { margin-top: .5em; line-height: 1.65; color: var(--pen) }
+figure { position: relative; isolation: isolate; display: grid; place-items: center }
+figure img {
+  width: min(76%,344px);
+  height: auto;
+  border-radius: 20px;
+  box-shadow: 0 20px 48px -15px #0b304958,0 4px 14px #17304919;
+}
+figure svg { width: 117%; position: absolute; z-index: -1 }
+.faq { background: #e2f2fb; padding-block: clamp(70px,7.2vw,120px) }
+.answers { max-width: 1150px; display: grid; gap: 7%; grid-template-columns: .8fr 1.3fr }
+details { border-bottom: 1px solid #a6cbdc }
+details:first-child { border-top: 1px solid #a6cbdc }
+summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  padding-block: 23px;
+  font: 700 clamp(18px,1.47vw,23px)/1.3 var(--display);
+  list-style: none; cursor: pointer;
+  letter-spacing: -.014em;
+}
+summary:hover { color: #076485 }
+summary::-webkit-details-marker { display: none }
+summary::after { content: "+"; font: 500 26px/1 var(--display); color: #075575 }
+details[open] summary::after { content: "−" }
+details p { color: var(--pen); max-width: 68ch; line-height: 1.65; padding: 0 4% 24px 0 }
+details a { color: #155276; text-decoration: underline; text-underline-offset: .18em; font-weight: 600 }
+footer { background: var(--sky); color: #fff }
+.signature { justify-content: space-between; min-height: 120px; font-weight: 600 }
+.signature .brand { font-size: 21px }
+.signature .brand img { width: 38px; height: 38px }
+@media (min-width: 961px) and (min-aspect-ratio: 2/1) {
+  .hero { min-height: max(47vw,100svh) }
+  h1 { font-size: 5.5vw }
+  .intro { padding-block: 2vw 13.5vw }
+}
+@media (max-width: 1100px) { :root { --page: 88% } .guide { gap: 3% } }
+@media (max-width: 960px) {
+  .hero {
+    --scene: min(97vw, 610px); --truck: clamp(88px, 20vw, 135px);
+    --road: clamp(38px,7vw,62px);
+    min-height: 100svh;
+    background: radial-gradient(ellipse at 77% 84%, #3ca7b8 1%, #10436c 42%, transparent 74%),linear-gradient(#071832,#123d61);
+  }
+  .landscape { width: calc(var(--scene) * 2.10); right: min(0px, (100% - var(--scene) * 1.18)/2) }
+  .intro { text-align: center; padding: max(36px, 5svh) 0 calc(var(--scene) * .93) }
+  h1 { font-size: clamp(48px,9vw,74px) }
+  .lead { max-width: 27em; margin-inline: auto; font-size: 18px }
+  .meta { justify-content: center }
+  .invite { top: 56%; left: calc(100% + 10px) }
+  .friend { left: 65% }
+  .guide { grid-template-columns: 1.12fr .88fr; gap: 30px }
+  figure img { width: 95% }
+  figure svg { width: 112% }
+  .answers { display: block }
+  .answers h2 { margin-bottom: 40px }
+  .links { gap: 20px }
+  .brand { font-size: 22px }
+}
+@media (max-width: 740px) {
+  .guide { display: flex; flex-direction: column; gap: 54px; padding-block: 66px }
+  figure { width: 100%; max-width: 440px }
+  figure img { width: min(84%, 320px) }
+  figure svg { width: min(111%, 98vw) }
+  .brand,.signature .brand { gap: 7px; font-size: 20px }
+  .brand img,.signature .brand img { width: 35px; height: 35px }
+  header { padding-top: 18px; position: relative; z-index: 3 }
+  .menu { display: grid; place-items: center; width: 38px; height: 40px }
+  .menu[aria-expanded=true] path { d: path("M5 5L19 19 M5 19L19 5") }
+  nav { gap: 10px }
+  .links { display: none; background: #0c2e4b; border: 1px solid #c7e6f53d; box-shadow: 0 15px 34px #031c3940; border-radius: 16px; padding: 12px 22px; gap: 4px }
+  .links.open { display: flex; flex-direction: column; align-items: stretch; position: absolute; right: 0; top: calc(100% + 12px) }
+  .languages button { padding: 8px 10px }
+  h1 { font-size: clamp(40px,11.7vw,66px) }
+  .lead { font-size: clamp(16px,4.25vw,18px); text-wrap: balance }
+  .download { padding: .94em 1.26em; gap: 12px }
+  .meta { font-size: 14px; margin-top: 18px }
+  .intro { padding-top: max(35px,5.5svh) }
+  .signature { min-height: 90px; font-size: 15px }
+  li { padding-left: 48px }
+  li::before { height: 34px; width: 34px; line-height: 34px; font-size: 18px }
+  ol { margin-top: 35px }
+  .invite { font-size: 14px; top: calc(100% + 5px); left: 0; gap: 5px }
+  .return .invite { right: 0; left: auto }
+  .invite svg { width: 16px; height: 16px }
+  .toy { left: 6% }
+  .friend { left: 57% }
+}
+@media (max-width: 360px) {
+  .languages button { padding-inline: 7px }
+  h1 { font-size: 11.7vw }
+  .download { font-size: 17px }
+  .brand { font-size: 18px }
+  .signature { font-size: 14px }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto }
+  *, *::before, *::after { transition: none !important }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="hero" id="home" aria-labelledby="title">
+    <img class="landscape" src="./assets/winter.svg" alt="">
+    <canvas id="flakes" aria-hidden="true"></canvas>
+    <header class="wrap">
+      <a class="brand" href="#home"><img src="./assets/icon.ico" alt="" width="44" height="44"><span lang="tr">Kar Masalı</span><span lang="en">Snow Tale</span></a>
+      <nav>
+        <div class="links" id="links">
+          <a href="#play"><span lang="tr">Nasıl oynanır?</span><span lang="en">How to play</span></a>
+          <a href="#faq"><span lang="tr">Sıkça sorulanlar</span><span lang="en">FAQ</span></a>
+        </div>
+        <div class="languages">
+          <button data-lang="tr" aria-label="Türkçe">TR</button>
+          <button data-lang="en" aria-label="English">EN</button>
+        </div>
+        <button class="menu" aria-controls="links" aria-expanded="false">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 6H21M3 12H21M3 18H21"/></svg>
+        </button>
+      </nav>
+    </header>
+    <div class="intro wrap">
+      <h1 id="title"><span lang="tr">Masaüstüne<br><strong>kar yağsın.</strong></span><span lang="en">Let it snow on<br><strong>your desktop.</strong></span></h1>
+      <p class="lead"><span lang="tr">Pencerelerinin ve görev çubuğunun üstünde kar biriksin. Kardan adam yap ya da küçük buldozerle yolu aç.</span><span lang="en">Let snow settle on your windows and taskbar. Build a snowman or clear a path with the little plow.</span></p>
+      <a class="download" href="./KarMasali-Setup.exe" download>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="currentColor"><path d="M0 0h10v10H0zM12 0h10v10H12zM0 12h10v10H0zM12 12h10v10H12z"/></svg>
+        <span lang="tr">Windows için indir</span><span lang="en">Download for Windows</span>
+      </a>
+      <p class="meta">Windows 10/11 <i></i> <span lang="tr">Sürüm 1.2.0</span><span lang="en">Version 1.2.0</span></p>
+    </div>
+    <div class="road">
+      <canvas id="bank" aria-hidden="true"></canvas>
+      <div class="friend" aria-hidden="true"><img src="./assets/snowman.png" width="352" height="432" alt=""></div>
+      <button class="toy">
+        <img src="./assets/dozer.png" width="432" height="288" alt="">
+        <span class="invite">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v3-1a2 2 0 0 1 4 0v5q0 6-5 6h-4q-2 0-4-2l-4-5c-1-2 1-4 3-3l2 2Z"/></svg>
+          <span lang="tr">Karı küre</span><span lang="en">Try the plow</span>
+        </span>
+      </button>
+    </div>
+  </section>
+  <section class="guide wrap" id="play" aria-labelledby="how-title">
+    <div>
+      <h2 id="how-title"><span lang="tr">Nasıl oynanır?</span><span lang="en">How to play</span></h2>
+      <ol>
+        <li><h3><span lang="tr">Yağışı ayarla</span><span lang="en">Set the snowfall</span></h3><p><span lang="tr">Bildirim alanındaki kar tanesine tıkla. Üç yağış düzeyinden birini seç ve karın nerede birikeceğini ayarla.</span><span lang="en">Click the snowflake in the system tray. Pick one of three snowfall levels and choose where snow can pile up.</span></p></li>
+        <li><h3><span lang="tr">Kardan adam yap</span><span lang="en">Build a snowman</span></h3><p><span lang="tr">Buldozere sağ tıkla. <b>Kardan adam yap</b> seçeneğini seç, sonra bir kar yığınına tıkla. Kardan adama sağ tıklarsan yeniden kara dönüşür.</span><span lang="en">Right-click the plow and choose <b>Build a snowman</b>. Click a pile of snow to bring it to life. Right-click the snowman to turn it back into snow.</span></p></li>
+        <li><h3><span lang="tr">Yolu aç</span><span lang="en">Clear a path</span></h3><p><span lang="tr">Buldozere sol tıkla. Görev çubuğunun üstünü temizlerken önünde biriken karı izle. Tekrar tıklarsan öbür yöne gider.</span><span lang="en">Left-click the plow to clear the snow above your taskbar. Watch the pile grow in front of the blade. Click again for the return trip.</span></p></li>
+      </ol>
+    </div>
+    <figure>
+      <svg aria-hidden="true" viewBox="0 0 560 570">
+        <circle cx="280" cy="285" r="266" fill="#d9f1fc"/>
+        <g fill="#ffbe44"><path id="shine" d="M0 -20Q2 -2 15 0Q2 2 0 20Q-2 2 -15 0Q-2 -2 0 -20" transform="translate(54 123)"/><use href="#shine" transform="translate(460 294)"/><use href="#shine" transform="translate(450 -26) scale(.6)"/></g>
+        <g fill="none" stroke="#66bedc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+         <defs><g id="crystal">
+          <path id="arm" d="M0 0V-24M-7 -20L0 -13 7 -20"/><use href="#arm" transform="rotate(60)"/><use href="#arm" transform="rotate(120)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(240)"/><use href="#arm" transform="rotate(300)"/>
+         </g></defs>
+         <use href="#crystal" transform="translate(510 228) rotate(-18)"/><use href="#crystal" transform="translate(55 362) scale(.8) rotate(24)"/>
+        </g>
+      </svg>
+      <img id="panel" width="688" height="1004" loading="lazy" src="./assets/panel-en.png" alt="Snow Tale settings menu">
+    </figure>
+  </section>
+  <section class="faq" id="faq" aria-labelledby="faq-title">
+    <div class="answers wrap">
+      <h2 id="faq-title"><span lang="tr">Sıkça sorulanlar</span><span lang="en">Frequently asked questions</span></h2>
+      <div>
+        <details open><summary><span lang="tr">Nasıl kurarım?</span><span lang="en">How do I install it?</span></summary>
+          <p><span lang="tr">Windows bilgisayarında <b>KarMasali-Setup.exe</b> dosyasını indirip çalıştır. Kurulum sihirbazı Türkçe Windows’ta Türkçe, diğer dillerde İngilizce açılır. Uygulama yalnızca kendi kullanıcı hesabına kurulur. Kurulum dosyası dijital olarak imzalanmamıştır.</span><span lang="en">Download and run <b>KarMasali-Setup.exe</b> on your Windows PC. Setup opens in Turkish on Turkish Windows and in English otherwise. It installs for your account only. The installer is not digitally signed.</span>
+          <a href="./SHA256SUMS.txt" download><span lang="tr">SHA-256 dosya özeti</span><span lang="en">SHA-256 checksum</span></a></p>
+        </details>
+        <details><summary><span lang="tr">Hangi bilgisayarlarda çalışır?</span><span lang="en">What do I need to run it?</span></summary><p><span lang="tr">Windows 10 veya 11 ve .NET Framework 4.8 gerekir. Kar Masalı ana ekranında çalışır. Kurulumdan sonra internet bağlantısı gerekmez.</span><span lang="en">You need Windows 10 or 11 and .NET Framework 4.8. Snow Tale runs on your primary display and works offline once installed.</span></p></details>
+        <details><summary><span lang="tr">Kare hızını değiştirebilir miyim?</span><span lang="en">Can I change the frame rate?</span></summary><p><span lang="tr">Otomatik ayar, ekranının yenileme hızını izler. 280 Hz’e kadar test ettik. Gerçek kare hızı bilgisayarına göre değişir. Ayarlar menüsünden daha düşük bir sınır da seçebilirsin.</span><span lang="en">Auto follows your monitor’s refresh rate. We tested it up to 280 Hz. Actual frame rates depend on your PC. You can also select a lower frame rate limit in settings.</span></p></details>
+        <details><summary><span lang="tr">Uygulamanın dili nasıl belirlenir?</span><span lang="en">Which languages are available?</span></summary><p><span lang="tr">Kar Masalı, Windows görüntüleme dilini kullanır. Türkçe, İngilizce, Almanca, İspanyolca, Fransızca, İtalyanca, Portekizce ve Rusça desteklenir. Diğer dillerde uygulama İngilizce açılır.</span><span lang="en">Snow Tale follows your Windows display language. It supports English, Turkish, German, Spanish, French, Italian, Portuguese and Russian. Other languages default to English.</span></p></details>
+        <details><summary><span lang="tr">Kar yağışını nasıl durdururum?</span><span lang="en">How do I stop the snow?</span></summary><p><span lang="tr">Bildirim alanındaki kar tanesine tıkla. <b>Duraklat</b> yağışı geçici olarak durdurur. Uygulamayı kapatmak için <b>Çıkış</b> seçeneğine tıkla. Kar Masalı Windows ile otomatik başlamaz.</span><span lang="en">Click the snowflake in the system tray and select <b>Pause</b> for a break or <b>Exit</b> to close the app. Snow Tale won’t start automatically with Windows.</span></p></details>
+        <details><summary><span lang="tr">Uygulamayı nasıl kaldırırım?</span><span lang="en">How do I uninstall it?</span></summary><p><span lang="tr">Windows Ayarları’nda <b>Uygulamalar</b> bölümüne gir. Yüklü uygulamalar listesinde Kar Masalı’nı bul ve <b>Kaldır</b> seçeneğini kullan.</span><span lang="en">In Windows Settings, open <b>Apps</b>. Find Snow Tale in your installed apps and select <b>Uninstall</b>.</span></p></details>
+      </div>
+    </div>
+  </section>
+</main>
+<footer><div class="signature wrap"><a class="brand" href="#home"><img src="./assets/icon.ico" alt="" width="44" height="44"><span lang="tr">Kar Masalı</span><span lang="en">Snow Tale</span></a><a href="#home"><span lang="tr">Başa dön</span><span lang="en">Back to top</span></a></div></footer>
+<script>
+const $ = selector => document.querySelector(selector);
+const hero = $('.hero'), plow = $('.toy'), friend = $('.friend');
+const links = $('.links'), menu = $('.menu'), panel = $('#panel');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+function translate(language) {
+  lang = document.documentElement.lang = language;
+  const tr = lang === 'tr';
+  document.title = tr ? 'Kar Masalı · Windows masaüstüne kar yağsın' : 'Snow Tale · Snow for your Windows desktop';
+  $('meta[name="description"]').content = $('.lead [lang=' + lang + ']').textContent;
+  panel.src = './assets/panel-' + lang + '.png';
+  panel.alt = tr ? 'Kar Masalı ayarlar menüsü' : 'Snow Tale settings menu';
+  menu.setAttribute('aria-label', tr ? 'Menü' : 'Menu');
+  document.querySelectorAll('[data-lang]').forEach(el => el.setAttribute('aria-pressed', el.dataset.lang === lang));
+}
+translate(lang);
+document.querySelectorAll('[data-lang]').forEach(el => el.onclick = () => {
+  translate(el.dataset.lang);
+  try { localStorage.setItem('snow-tale-language', lang); } catch {}
+});
+function toggleMenu(open) {
+  links.classList.toggle('open',open);
+  menu.setAttribute('aria-expanded',open);
+}
+menu.onclick = () => toggleMenu(!links.classList.contains('open'));
+document.addEventListener('click',e => { if (!menu.contains(e.target)) toggleMenu(false) });
+document.addEventListener('keydown',e => {
+  if (e.key === 'Escape' && links.classList.contains('open')) { toggleMenu(false); menu.focus() }
+});
+
+const sky = $('#flakes').getContext('2d'), bank = $('#bank').getContext('2d');
+let W, H, size, left, span, hop, stars, flakes;
+let position = 0, direction = 1, travel = null, cleared = 0;
+let last = 0, frame = 0, visible = true;
+function fit(ctx) {
+  const el = ctx.canvas, ratio = Math.min(devicePixelRatio,2);
+  el.width = el.clientWidth * ratio;
+  el.height = el.clientHeight * ratio;
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+}
+function layout() {
+  fit(sky); fit(bank);
+  W = hero.clientWidth; H = hero.clientHeight;
+  size = plow.offsetWidth; left = W * (W < 741 ? .06 : .08);
+  span = W - size - 2 * left;
+  hop = friend.offsetLeft + friend.offsetWidth / 2;
+  stars = Array.from({length: Math.round(W * H / 9500)}, () => [Math.random()*W,Math.random()*H*.7,Math.random()*1.3+.38]);
+  flakes = Array.from({length: Math.round(W * H / 11800)}, () => ({
+    x: Math.random()*W,y: Math.random()*H,r: .8+Math.pow(Math.random(),2)*2.25,
+    speed: 12+Math.random()*29, phase: Math.random()*6.28
+  }));
+  paintSky(0,0); paintRoad(0);
+}
+function circle(ctx,x,y,r) {
+  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+}
+function paintSky(t,dt) {
+  sky.clearRect(0,0,W,H);
+  sky.fillStyle = 'white'; sky.globalAlpha = .48;
+  for (const [x,y,r] of stars) circle(sky,x,y,r);
+  for (const f of flakes) {
+    f.y = (f.y + dt*f.speed) % H;
+    f.x = (f.x + dt*(6+10*Math.cos(t*.001 + f.phase))+W) % W;
+    const onCopy = W > 960 ? f.x < W*.53 : f.y < H*.52;
+    sky.globalAlpha = onCopy && f.y > H*.12 && f.y < H*.72 ? .26 : .85;
+    circle(sky,f.x,f.y,f.r);
+  }
+}
+function paintRoad(t) {
+  const x = left + position*span;
+  plow.style.left = x + 'px';
+  const front = x + (direction === 1 ? size*.96 : size*.04);
+  const passing = !travel ? 0 : Math.max(0,1-Math.abs(hop-x-size/2)/size*.83);
+  friend.querySelector('img').style.translate = '0 ' + (-Math.min(1,passing*2)*size*.84) + 'px';
+  const y = 98;
+  bank.clearRect(0,0,W,118);
+  bank.fillStyle = '#b0d7ef';
+  bank.beginPath();
+  bank.moveTo(0,y);
+  for (let p=0;p<=W+4;p+=4) {
+    const behind = (p-front)*direction<0;
+    const clear = travel ? (behind ? 1 : 0) : cleared;
+    const drift = 12+4*Math.sin(p*.022)+3*Math.cos(p*.041)+1.7*Math.cos(p*.145);
+    bank.lineTo(p,y-((1-clear)*drift));
+  }
+  bank.lineTo(W,118); bank.lineTo(0,118); bank.closePath(); bank.fill();
+  bank.strokeStyle = '#fff'; bank.lineWidth = 3; bank.stroke();
+  if (travel) {
+    const height = Math.min(65, size*(.13+.40*travel.progress));
+    bank.fillStyle = '#fff';
+    circle(bank,front+direction*height*.39,y-height*.4,height*.61);
+    circle(bank,front+direction*height*.93,y-height*.15,height*.39);
+    for (let i=0; i<15; ++i) {
+      const f = (t*.002+i*.117)%1;
+      circle(bank,front+direction*f*(height+35),y-8-Math.sin(f*Math.PI)*height*(1+i%3*.23),2+i%4);
+    }
+  }
+  bank.fillStyle = '#d7edfa';
+  bank.fillRect(0,y,W,21);
+}
+function step(t) {
+  frame = 0;
+  const dt = Math.min((t-last)/1000,.065);
+  if (dt >= .028 || travel) {
+    last = t;
+    if (!reduce.matches) paintSky(t,dt);
+    if (travel) {
+      const progress = travel.progress = reduce.matches ? 1 : Math.min(1, (t-travel.start)/travel.duration);
+      position = direction === 1 ? progress : 1-progress;
+      if (progress === 1) {
+        direction *= -1;
+        travel = null;
+        cleared = 1;
+        plow.classList.toggle('return',direction === -1);
+        plow.setAttribute('aria-disabled','false');
+      }
+      paintRoad(t);
+    } else if (cleared > 0) {
+      cleared = reduce.matches ? 0 : Math.max(0,cleared-dt/5); paintRoad(t);
+    }
+  }
+  schedule();
+}
+function schedule() {
+  if (!frame && visible && !document.hidden && (!reduce.matches || travel)) frame = requestAnimationFrame(step);
+}
+plow.onclick = () => {
+  if (travel) return;
+  plow.setAttribute('aria-disabled','true');
+  travel = {start:performance.now(),duration:Math.max(1850,Math.min(5600,span*3.8)),progress:0};
+  schedule();
+};
+new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule() }).observe(hero);
+new ResizeObserver(layout).observe(hero);
+document.addEventListener('visibilitychange',schedule);
+reduce.addEventListener('change',schedule);
+layout(); schedule();
+</script>
+</body>
+</html>
