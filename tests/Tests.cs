@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -31,6 +32,7 @@ namespace KisMasali
                 Application.EnableVisualStyles();
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
                 RefreshRates();
+                PlowOptions();
                 Profile();
                 RunScene(1);
                 RunScene(1.5f);
@@ -55,8 +57,8 @@ namespace KisMasali
             Check(DisplayRate.Target(0, 0) == 60, "unknown refresh fallback");
             Check(SnowPanel.IsLimit(0) && !SnowPanel.IsLimit(-1), "invalid persisted rate");
             int selected = -1;
-            using (var panel = new SnowPanel(1, 1, true, true, false,
-                delegate(string action, int value) { if (action == "limit") selected = value; }, 280, 0))
+            using (var panel = new SnowPanel(1, new Settings(), false,
+                delegate(string action, int value) { if (action == "limit") selected = value; }, 280))
             {
                 var next = new IntPtr(324 * 65536 + 307);
                 var prev = new IntPtr(324 * 65536 + 160);
@@ -70,6 +72,68 @@ namespace KisMasali
                 SendMessage(panel.Handle, 0x201, (IntPtr)1, prev);
                 SendMessage(panel.Handle, 0x202, IntPtr.Zero, prev);
                 Check(selected == 120, "refresh change did not update options");
+            }
+        }
+
+        static void PlowOptions()
+        {
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllLines(path, new[] { "2", "0", "1", "144" });
+                Settings saved = Settings.Load(path);
+                Check(!saved.AutoPlow && saved.PlowSeconds == 300, "old settings enabled automatic plowing");
+                Check(saved.Density == 2 && !saved.Windows && saved.Ground && saved.Limit == 144, "old settings changed");
+                foreach (int seconds in Settings.PlowIntervals)
+                {
+                    saved.PlowSeconds = seconds;
+                    saved.AutoPlow = true;
+                    saved.Save(path);
+                    var loaded = Settings.Load(path);
+                    Check(loaded.AutoPlow && loaded.PlowSeconds == seconds, "interval not saved");
+                    loaded.AutoPlow = false;
+                    loaded.Save(path);
+                    loaded = Settings.Load(path);
+                    Check(!loaded.AutoPlow && loaded.PlowSeconds == seconds, "disabling forgot interval");
+                }
+                foreach (string value in new[] { "0", "-1", "bad", "2147483647" })
+                {
+                    File.WriteAllLines(path, new[] { "1", "1", "1", "60", "1", value });
+                    var loaded = Settings.Load(path);
+                    Check(!loaded.AutoPlow && loaded.PlowSeconds == 300, "bad interval accepted");
+                }
+            }
+            finally { File.Delete(path); }
+
+            foreach (float scale in new[] { 1f, 1.5f })
+            {
+                var settings = new Settings { PlowSeconds = 30 };
+                string command = null;
+                int selected = -1;
+                using (var panel = new SnowPanel(scale, settings, false,
+                    delegate(string action, int value) { command = action; selected = value; }, 60))
+                {
+                    Action<int, int> tap = delegate(int x, int y) {
+                        var pos = new IntPtr((int)(y * scale) * 65536 + (int)(x * scale));
+                        SendMessage(panel.Handle, 0x201, (IntPtr)1, pos);
+                        SendMessage(panel.Handle, 0x202, IntPtr.Zero, pos);
+                    };
+                    tap(304, 373);
+                    Check(command == "autoPlow" && selected == 1, "automatic plow switch");
+                    foreach (int seconds in new[] { 60, 120, 300, 600, 900, 1800, 30 })
+                    {
+                        tap(257, 373);
+                        Check(command == "plowSeconds" && selected == seconds, "interval picker");
+                    }
+                    tap(186, 373);
+                    Check(selected == 1800, "previous interval");
+                    tap(70, 363);
+                    Check(command == "autoPlow" && selected == 0, "automatic plow off");
+                    tap(120, 435);
+                    Check(command == "build", "snowman button shifted");
+                    tap(70, 521);
+                    Check(command == "plow", "manual plow button shifted");
+                }
             }
         }
 
@@ -122,8 +186,20 @@ namespace KisMasali
                 Check((GetWindowLong(machine.Handle, -20) & 32) == 0, "truck not clickable");
                 Click(machine, true, 40, 30);
                 Check(opened == 1, "menu action");
+                s.AdvancePlowTimer(3600);
+                Check(!s.Driving, "default started a pass");
+                settings.PlowSeconds = 30;
+                settings.AutoPlow = true;
+                s.ResetPlowTimer();
+                settings.Ground = false;
+                s.AdvancePlowTimer(31);
+                Check(!s.Driving && s.PlowTimeLeft == 30, "taskbar is disabled");
+                settings.Ground = true;
+                s.AdvancePlowTimer(25);
                 s.BeginBuild();
                 Check(s.Building, "build not started");
+                s.AdvancePlowTimer(10);
+                Check(s.Building && !s.Driving && s.PlowTimeLeft == 5, "timer interrupted snowman placement");
                 var selector = Read<Layer>(s, "placement");
                 Click(selector, true, 30, 30);
                 Check(!s.Building, "cannot cancel");
@@ -143,6 +219,8 @@ namespace KisMasali
                         for (int x = area.Left; x < area.Right; x += 15) floor.Deposit(x, 5);
                     Click(machine, false, 40, 30);
                     Check(s.Driving, "plow did not start");
+                    s.AdvancePlowTimer(31);
+                    Check(s.PlowTimeLeft == 30, "manual pass did not restart countdown");
                     float start = Read<float>(s, "truckX");
                     int frames = 0;
                     float lastHeight = s.PileHeight;
@@ -170,6 +248,18 @@ namespace KisMasali
                 float total = 0;
                 for (int i = 0; i < area.Width; i += 10) total += floor.Depth(area.Left + i);
                 Check(total > 80, "snow did not return");
+                s.AdvancePlowTimer(29.98);
+                Check(!s.Driving && s.PlowTimeLeft == 1, "automatic pass started early");
+                s.Tick(.03f, point);
+                Check(s.Driving && s.PlowTimeLeft == 30, "automatic pass did not start");
+                for (int i = 0; i < 70 && s.Driving; i++) s.Tick(.1f, point);
+                Check(!s.Driving && s.PlowTimeLeft == 30, "no full countdown after parking");
+                s.AdvancePlowTimer(30);
+                Check(s.Driving, "timer did not repeat");
+                settings.AutoPlow = false;
+                for (int i = 0; i < 70 && s.Driving; i++) s.Tick(.1f, point);
+                s.AdvancePlowTimer(300);
+                Check(!s.Driving && s.Count == 1, "disabling affected active pass or snowman");
                 var timer = Stopwatch.StartNew();
                 int count = 100;
                 for (int i = 0; i < count; i++) s.Tick(.031f, point);
