@@ -9,11 +9,14 @@
 <link rel="icon" href="./assets/icon.ico">
 <script>
   let lang = navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+  let motionEnabled = true;
   try {
     const stored = localStorage.getItem('snow-tale-language');
     if (stored === 'tr' || stored === 'en') lang = stored;
+    motionEnabled = localStorage.getItem('snow-tale-motion') !== 'off';
   } catch {}
   document.documentElement.lang = lang;
+  document.documentElement.classList.toggle('still', !motionEnabled);
 </script>
 <style>
 :root {
@@ -83,6 +86,15 @@ nav { gap: clamp(20px, 3vw, 56px); font-size: 16px; font-weight: 600 }
 }
 .languages button:hover { background: #ffffff22 }
 .languages button[aria-pressed=true] { color: var(--ink); background: #e0f7ff }
+.motion {
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: 50%; color: #dff7ff;
+  border: 1px solid #9bdbff54; background: #00152950;
+  transition: color .18s, background .18s;
+}
+.motion:hover { background: #dff7ff; color: var(--ink) }
+.motion .play, .still .motion .pause { display: none }
+.still .motion .play { display: block }
 .menu { display: none }
 .intro { padding: 44px 0 max(200px, min(17vw,26vh)); margin-block: auto }
 h1 {
@@ -231,7 +243,8 @@ footer { background: var(--sky); color: #fff }
   header { padding-top: 18px; position: relative; z-index: 3 }
   .menu { display: grid; place-items: center; width: 38px; height: 40px }
   .menu[aria-expanded=true] path { d: path("M5 5L19 19 M5 19L19 5") }
-  nav { gap: 10px }
+  nav { gap: 6px }
+  .motion { width: 36px; height: 36px }
   .links { display: none; background: #0c2e4b; border: 1px solid #c7e6f53d; box-shadow: 0 15px 34px #031c3940; border-radius: 16px; padding: 12px 22px; gap: 4px }
   .links.open { display: flex; flex-direction: column; align-items: stretch; position: absolute; right: 0; top: calc(100% + 12px) }
   .languages button { padding: 8px 10px }
@@ -250,17 +263,23 @@ footer { background: var(--sky); color: #fff }
   .toy { left: 6% }
   .friend { left: 57% }
 }
-@media (max-width: 360px) {
+@media (max-width: 390px) {
+  nav { gap: 4px }
+  .motion, .menu { width: 32px; height: 32px }
   .languages button { padding-inline: 7px }
   h1 { font-size: 11.7vw }
   .download { font-size: 17px }
   .brand { font-size: 18px }
+  .brand img { width: 30px; height: 30px }
   .signature { font-size: 14px }
 }
-@media (prefers-reduced-motion: reduce) {
-  :root { scroll-behavior: auto }
-  *, *::before, *::after { transition: none !important }
+@media (max-width: 344px) {
+  header.wrap { width: 92% }
+  header .brand { font-size: 16px; gap: 5px }
+  header .brand img { width: 27px; height: 27px }
 }
+:root.still { scroll-behavior: auto }
+.still *, .still *::before, .still *::after { transition: none !important }
 </style>
 </head>
 <body>
@@ -275,6 +294,12 @@ footer { background: var(--sky); color: #fff }
           <a href="#play"><span lang="tr">Nasıl oynanır?</span><span lang="en">How to play</span></a>
           <a href="#faq"><span lang="tr">Sıkça sorulanlar</span><span lang="en">FAQ</span></a>
         </div>
+        <button type="button" class="motion" aria-label="Pause animations">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="currentColor">
+            <path class="pause" d="M5 3h3.5v14H5zM11.5 3H15v14h-3.5z"/>
+            <path class="play" d="M6 3 17 10 6 17Z"/>
+          </svg>
+        </button>
         <div class="languages">
           <button data-lang="tr" aria-label="Türkçe">TR</button>
           <button data-lang="en" aria-label="English">EN</button>
@@ -351,7 +376,14 @@ footer { background: var(--sky); color: #fff }
 const $ = selector => document.querySelector(selector);
 const hero = $('.hero'), plow = $('.toy'), friend = $('.friend');
 const links = $('.links'), menu = $('.menu'), panel = $('#panel');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const motion = $('.motion');
+function labelMotion() {
+  const tr = lang === 'tr';
+  const label = motionEnabled ? (tr ? 'Animasyonları duraklat' : 'Pause animations')
+                              : (tr ? 'Animasyonları oynat' : 'Play animations');
+  motion.setAttribute('aria-label',label);
+  motion.title = label;
+}
 function translate(language) {
   lang = document.documentElement.lang = language;
   const tr = lang === 'tr';
@@ -360,6 +392,7 @@ function translate(language) {
   panel.src = './assets/panel-' + lang + '.png';
   panel.alt = tr ? 'Kar Masalı ayarlar menüsü' : 'Snow Tale settings menu';
   menu.setAttribute('aria-label', tr ? 'Menü' : 'Menu');
+  labelMotion();
   document.querySelectorAll('[data-lang]').forEach(el => el.setAttribute('aria-pressed', el.dataset.lang === lang));
 }
 translate(lang);
@@ -377,6 +410,102 @@ document.addEventListener('keydown',e => {
   if (e.key === 'Escape' && links.classList.contains('open')) { toggleMenu(false); menu.focus() }
 });
 
+// Drive the scroll ourselves. Some platforms turn native smooth scrolling
+// into a jump when their system-wide visual effects are disabled.
+let scrollFrame = 0, scrollJob = null;
+function stopScroll() {
+  cancelAnimationFrame(scrollFrame);
+  scrollFrame = 0;
+  scrollJob = null;
+}
+function scrollLimit(y) {
+  return Math.max(0,Math.min(y,document.documentElement.scrollHeight-innerHeight));
+}
+function scrollStep(now) {
+  const job = scrollJob;
+  if (job.section) {
+    const t = Math.max(0,Math.min(1,(now-job.start)/job.duration));
+    job.y = job.from + (job.to-job.from) * t*t*(3-2*t);
+    if (t === 1) job.y = job.to;
+  } else {
+    const elapsed = Math.max(0,now-job.last);
+    job.last = now;
+    job.y += (job.to-job.y)*(1-Math.exp(-elapsed/68));
+    if (Math.abs(job.y-job.to)<.5) job.y = job.to;
+  }
+  window.scrollTo({top:job.y,behavior:'instant'});
+  if (job.y !== job.to) {
+    scrollFrame = requestAnimationFrame(scrollStep);
+    return;
+  }
+  stopScroll();
+  if (job.section) {
+    job.section.tabIndex = -1;
+    job.section.focus({preventScroll:true});
+  }
+}
+function scrollByAmount(delta) {
+  if (scrollJob?.section) stopScroll();
+  const to = scrollLimit((scrollJob?.to ?? scrollY) + delta);
+  if (!scrollJob && Math.abs(to-scrollY)<.5) return false;
+  if (!scrollJob) {
+    scrollJob = {y:scrollY,last:performance.now(),to};
+    scrollFrame = requestAnimationFrame(scrollStep);
+  } else scrollJob.to = to;
+  return true;
+}
+document.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click',e => {
+  if (!motionEnabled || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const section = document.getElementById(link.hash.slice(1));
+  if (!section) return;
+  e.preventDefault();
+  stopScroll();
+  if (location.hash !== link.hash) history.pushState(null,'',link.hash);
+  const to = scrollLimit(scrollY + section.getBoundingClientRect().top);
+  const duration = Math.min(810,330 + Math.abs(to-scrollY)*.19);
+  scrollJob = {section,from:scrollY,to,start:performance.now(),duration};
+  scrollFrame = requestAnimationFrame(scrollStep);
+}));
+window.addEventListener('wheel',e => {
+  if (!motionEnabled || !e.cancelable || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey ||
+      e.shiftKey || Math.abs(e.deltaX)>=Math.abs(e.deltaY)) return;
+  const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? innerHeight : 1;
+  if (scrollByAmount(e.deltaY*unit)) e.preventDefault();
+},{passive:false});
+window.addEventListener('keydown',e => {
+  if (e.key === 'Escape' || e.key === 'Tab') stopScroll();
+  if (!motionEnabled || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey ||
+      e.target.closest('input,textarea,select,[contenteditable]')) return;
+  // Space activates focused controls. Page navigation keys still scroll.
+  if (e.key === ' ' && e.target.closest('button,summary')) return;
+  const page = innerHeight*.86;
+  const moves = {ArrowUp:-52,ArrowDown:52,PageUp:-page,PageDown:page,' ':e.shiftKey?-page:page,
+                 Home:-Infinity,End:Infinity};
+  if (Object.hasOwn(moves,e.key) && scrollByAmount(moves[e.key])) e.preventDefault();
+});
+// Keep touch gestures, the scrollbar and browser history under native control.
+for (const event of ['pointerdown','touchstart','popstate','resize','pagehide'])
+  window.addEventListener(event,stopScroll,{passive:true});
+
+// Only animate once as each section first comes into view. Content is
+// rendered in its final position if animation support is unavailable.
+const entrances = new Set();
+const reveal = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    reveal.unobserve(entry.target);
+    if (!motionEnabled || !entry.target.animate) continue;
+    const item = entry.target;
+    const fade = item.animate([{opacity:.18,translate:'0 16px'},{opacity:1,translate:'0 0'}],
+      {duration:520,delay:item.matches('.intro > *') ? [...item.parentElement.children].indexOf(item)*68 : 0,
+       easing:'cubic-bezier(.22,.74,.26,1)',fill:'backwards'});
+    entrances.add(fade);
+    fade.onfinish = fade.oncancel = () => entrances.delete(fade);
+  }
+},{threshold:.06});
+document.querySelectorAll('.intro > *, .guide h2, .guide li, .guide figure, .answers h2, .answers details')
+  .forEach(item => reveal.observe(item));
+
 const sky = $('#flakes').getContext('2d'), bank = $('#bank').getContext('2d');
 let W, H, size, left, span, hop, stars, flakes;
 let position = 0, direction = 1, travel = null, cleared = 0;
@@ -393,7 +522,12 @@ function layout() {
   size = plow.offsetWidth; left = W * (W < 741 ? .06 : .08);
   span = W - size - 2 * left;
   hop = friend.offsetLeft + friend.offsetWidth / 2;
-  stars = Array.from({length: Math.round(W * H / 9500)}, () => [Math.random()*W,Math.random()*H*.7,Math.random()*1.3+.38]);
+  stars = new Path2D();
+  for (let i=0;i<Math.round(W*H/9500);i++) {
+    const x=Math.random()*W, y=Math.random()*H*.7, r=Math.random()*1.3+.38;
+    stars.moveTo(x+r,y);
+    stars.arc(x,y,r,0,Math.PI*2);
+  }
   flakes = Array.from({length: Math.round(W * H / 11800)}, () => ({
     x: Math.random()*W,y: Math.random()*H,r: .8+Math.pow(Math.random(),2)*2.25,
     speed: 12+Math.random()*29, phase: Math.random()*6.28
@@ -406,7 +540,7 @@ function circle(ctx,x,y,r) {
 function paintSky(t,dt) {
   sky.clearRect(0,0,W,H);
   sky.fillStyle = 'white'; sky.globalAlpha = .48;
-  for (const [x,y,r] of stars) circle(sky,x,y,r);
+  sky.fill(stars);
   for (const f of flakes) {
     f.y = (f.y + dt*f.speed) % H;
     f.x = (f.x + dt*(6+10*Math.cos(t*.001 + f.phase))+W) % W;
@@ -534,41 +668,60 @@ function paintRoad(dt) {
 }
 function step(t) {
   frame = 0;
-  const dt = Math.min((t-last)/1000,.065);
-  if (dt >= .028 || travel) {
-    last = t;
-    if (!reduce.matches) paintSky(t,dt);
-    if (travel) {
-      const progress = travel.progress = reduce.matches ? 1 : Math.min(1, travel.progress + dt/travel.duration);
-      position = direction === 1 ? progress : 1-progress;
-      if (progress === 1 && (reduce.matches || !travel.grains.length)) {
-        direction *= -1;
-        travel = null;
-        cleared = 1;
-        plow.classList.toggle('return',direction === -1);
-        plow.setAttribute('aria-disabled','false');
-      }
-      paintRoad(dt);
-    } else if (cleared > 0) {
-      cleared = reduce.matches ? 0 : Math.max(0,cleared-dt/5); paintRoad(0);
-    }
+  const dt = Math.max(0,Math.min((t-last)/1000,.065));
+  last = t;
+  paintSky(t,dt);
+  if (travel) {
+    const progress = travel.progress = Math.min(1, travel.progress + dt/travel.duration);
+    position = direction === 1 ? progress : 1-progress;
+    if (progress === 1 && !travel.grains.length) finishPass();
+    paintRoad(dt);
+  } else if (cleared > 0) {
+    cleared = Math.max(0,cleared-dt/5);
+    paintRoad(0);
   }
   schedule();
 }
+function finishPass() {
+  position = direction === 1 ? 1 : 0;
+  direction *= -1;
+  travel = null;
+  cleared = 1;
+  plow.classList.toggle('return',direction === -1);
+  plow.setAttribute('aria-disabled','false');
+}
 function schedule() {
-  if (!frame && visible && !document.hidden && (!reduce.matches || travel)) frame = requestAnimationFrame(step);
+  if (!visible || document.hidden || !motionEnabled) {
+    cancelAnimationFrame(frame);
+    last = frame = 0;
+  } else if (!frame) {
+    if (!last) last = performance.now();
+    frame = requestAnimationFrame(step);
+  }
 }
 plow.onclick = () => {
   if (travel) return;
+  if (!motionEnabled) { finishPass(); paintRoad(0); return }
   plow.setAttribute('aria-disabled','true');
   last = performance.now();
   travel = {duration:Math.max(1.85,Math.min(5.6,span*.0038)),progress:0,time:0,feed:0,grains:[]};
   schedule();
 };
+motion.onclick = () => {
+  motionEnabled = !motionEnabled;
+  document.documentElement.classList.toggle('still',!motionEnabled);
+  labelMotion();
+  try { localStorage.setItem('snow-tale-motion',motionEnabled ? 'on' : 'off'); } catch {}
+  if (!motionEnabled) {
+    stopScroll();
+    for (const entry of entrances) entry.cancel();
+    if (travel) { finishPass(); paintRoad(0); }
+  }
+  schedule();
+};
 new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule() }).observe(hero);
 new ResizeObserver(layout).observe(hero);
 document.addEventListener('visibilitychange',schedule);
-reduce.addEventListener('change',schedule);
 layout(); schedule();
 </script>
 </body>
